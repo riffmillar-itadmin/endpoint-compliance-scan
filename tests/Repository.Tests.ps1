@@ -97,3 +97,20 @@ Describe 'Tests workflow' {
         @($m.Groups[1].Value -split '\s+' | Where-Object { $_ } | Sort-Object) | Should -Be @($Catalogs | ForEach-Object Id | Sort-Object)
     }
 }
+
+Describe 'Export-Csv options' {
+    It 'passes -NoTypeInformation only through $CsvOption, which sets it on Windows PowerShell 5.1 alone (regression: it warned as obsolete on PowerShell 7)' {
+        $seen = 0
+        foreach ($name in 'Invoke-EndpointComplianceScan.ps1', 'New-ComplianceRollup.ps1', 'Register-ComplianceScanTask.ps1') {
+            $ast = [Management.Automation.Language.Parser]::ParseFile((Join-Path $Root $name), [ref]$null, [ref]$null)
+            $calls = @($ast.FindAll({ param($n) $n -is [Management.Automation.Language.CommandAst] -and $n.GetCommandName() -eq 'Export-Csv' }, $true))
+            $seen += $calls.Count
+            foreach ($c in $calls) {
+                $text = $c.Extent.Text
+                $text | Should -Match '@CsvOption' -Because "$name line $($c.Extent.StartLineNumber) calls Export-Csv with @CsvOption"
+                $text | Should -Not -Match '-NoTypeInformation' -Because "$name line $($c.Extent.StartLineNumber)"
+            }
+        }
+        $seen | Should -Be 4 -Because 'the scanner writes the CSV report and the log, and the roll-up its two CSVs'
+    }
+}

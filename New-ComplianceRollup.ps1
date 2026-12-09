@@ -85,6 +85,11 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
+# Export-Csv options. -NoTypeInformation is needed on Windows PowerShell 5.1 and
+# obsolete from PowerShell 6, where it only prints a warning.
+$CsvOption = @{ Encoding = 'UTF8' }
+if ($PSVersionTable.PSVersion.Major -lt 6) { $CsvOption.NoTypeInformation = $true }
+
 # The scanner's shared pieces: HTML style, date parsing, console output, version.
 # Dot-sourcing it also defines its parameters here, typed as its own, and two of
 # them share a name with this script's. Those two are put back afterwards.
@@ -546,8 +551,8 @@ function Export-ComplianceRollup {
         $base = Join-Path $Folder ('compliance-rollup-' + ("$($g.Name)".ToLowerInvariant() -replace '[^a-z0-9.-]', '_'))
         $html = ConvertTo-RollupHtml -Scan $scan -Grid $grid -Notice $notice -AsOf $AsOf -MaxAge $MaxAge -History $history -Fleet $fleet -TrendDays $TrendDays
         [IO.File]::WriteAllText("$base.html", $html, $utf8)
-        ConvertTo-RollupCsvRow $scan $grid | Export-Csv -LiteralPath "$base.csv" -NoTypeInformation -Encoding UTF8
-        ConvertTo-RollupTrendRow $history | Export-Csv -LiteralPath "$base-trend.csv" -NoTypeInformation -Encoding UTF8
+        ConvertTo-RollupCsvRow $scan $grid | Export-Csv -LiteralPath "$base.csv" @CsvOption
+        ConvertTo-RollupTrendRow $history | Export-Csv -LiteralPath "$base-trend.csv" @CsvOption
         [pscustomobject]@{ Framework = $g.Name; Machines = $scan.Count; Scans = @($history.Values | ForEach-Object { $_ }).Count; Notice = $notice; Files = @("$base.html", "$base.csv", "$base-trend.csv") }
     })
 }

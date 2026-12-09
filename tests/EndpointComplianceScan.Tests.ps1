@@ -263,7 +263,31 @@ Describe 'Framework catalogs' {
     }
 
     It 'marks the partial catalogs as partial' {
-        foreach ($id in 'CIS-v8.1', 'PCI-DSS-4.0.1') { (Get-Framework $id).Complete | Should -BeFalse -Because $id }
+        foreach ($id in 'CIS-v8.1', 'PCI-DSS-4.0.1', 'SOX-ITGC') { (Get-Framework $id).Complete | Should -BeFalse -Because $id }
+    }
+
+    It 'lists the SOX IT general controls in the four areas auditors test' {
+        $sox = Get-Framework 'SOX-ITGC'
+        @($sox.Requirements).Count | Should -Be 30
+        $families = @($sox.Requirements | Group-Object { $_.Family } | Sort-Object Name | ForEach-Object { '{0}={1}' -f $_.Name, $_.Count })
+        $families | Should -Be @('APD=15', 'CO=6', 'PC=6', 'PD=3')
+        foreach ($r in $sox.Requirements) { $r.Id | Should -Match ('^' + $r.Family + '-\d{2}$') -Because $r.Id }
+        "$($sox.PartialNote)" | Should -Match 'auditor'
+    }
+
+    It 'names the evidence an auditor asks for on every Manual SOX control' {
+        $sox = Get-Framework 'SOX-ITGC'
+        $manual = @($sox.Requirements | Where-Object { @($_.Checks).Count -eq 0 -and -not $_.Contains('Expect') })
+        $manual.Count | Should -Be 15
+        foreach ($r in $manual) { $r.Note | Should -Match 'Evidence: ' -Because $r.Id }
+    }
+
+    It 'gives only a partial catalog''s own reason for being partial, or the default' {
+        Get-PartialCatalogNotice (Get-Framework 'SOX-ITGC') | Should -Match '^SOX has no control list'
+        Get-PartialCatalogNotice (Get-Framework 'PCI-DSS-4.0.1') | Should -Match 'only the requirements an endpoint can show evidence for'
+        foreach ($c in $Catalogs) {
+            if ($c.Contains('PartialNote')) { $c.Complete | Should -BeFalse -Because "$($c.Id) has a PartialNote" }
+        }
     }
 
     It 'lists every HIPAA Security Rule standard and implementation specification' {
@@ -2296,6 +2320,33 @@ Describe 'Running the script on a saved snapshot' {
         $json = Get-Content -LiteralPath (Get-Report $out 'json') -Raw | ConvertFrom-Json
         $json.Complete | Should -BeFalse
         @($json.Requirements).Count | Should -Be 22
+    }
+
+    It 'says why a partial catalog is partial, in the console and the HTML report' {
+        $s = Get-CompliantSnapshot (Get-Framework 'SOX-ITGC')
+        $path = Join-Path $TestDrive 'sox.json'
+        $s | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $path
+        $out = Join-Path $TestDrive 'sox'
+        $output = & $Exe -NoProfile -NonInteractive -File $ScriptPath -Framework SOX-ITGC -FromSnapshot $path -OutputPath $out
+        $LASTEXITCODE | Should -Be 0
+        "$output" | Should -Match 'SOX has no control list of its own'
+        "$output" | Should -Not -Match 'the rest of the framework is assessed elsewhere'
+        $html = Get-Content -LiteralPath (Get-Report $out 'html') -Raw
+        $html | Should -Match 'SOX has no control list of its own'
+        $json = Get-Content -LiteralPath (Get-Report $out 'json') -Raw | ConvertFrom-Json
+        $json.Complete | Should -BeFalse
+        @($json.Requirements).Count | Should -Be 30
+        @($json.Requirements | Where-Object State -eq 'Manual').Count | Should -Be 15
+    }
+
+    It 'writes the CSV with no type line and no obsolete-parameter warning (regression: -NoTypeInformation warned on PowerShell 7)' {
+        $out = Join-Path $TestDrive 'csvopt'
+        $ErrorActionPreference = 'Continue'
+        $output = & $Exe -NoProfile -NonInteractive -File $ScriptPath -Framework CMMC -FromSnapshot $FixturePath -OutputPath $out 2>&1
+        "$output" | Should -Not -Match 'NoTypeInformation'
+        $first = @(Get-Content -LiteralPath (Get-Report $out 'csv') -TotalCount 1)[0]
+        $first | Should -Not -Match '^#TYPE'
+        $first | Should -Match '^"'
     }
 
     It 'warns, and says so in the report, when the framework is for another Windows' {
