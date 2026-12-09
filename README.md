@@ -25,6 +25,7 @@ schedule across many machines, writing to a shared folder.
 | [NIST Cybersecurity Framework 2.0](https://www.nist.gov/cyberframework) | `NIST-CSF-2.0` | CSF | 106 | 11 |
 | [PCI DSS v4.0.1](https://www.pcisecuritystandards.org/document_library/), endpoint requirements | `PCI-DSS-4.0.1` | PCI | 22 (partial) | 22 |
 | [HIPAA Security Rule](https://www.hhs.gov/hipaa/for-professionals/security/) | `HIPAA` | HIPAA | 65 | 14 |
+| SOX IT general controls ([PCAOB AS 2201](https://pcaobus.org/oversight/standards/auditing-standards/details/AS2201)) | `SOX-ITGC` | ITGC | 30 (partial) | 15 |
 
 It is evidence for an assessment, not a verdict. Most requirements in most
 frameworks are procedural, or need evidence from outside the endpoint (identity
@@ -35,7 +36,12 @@ compliant and never computes a score.
 The CIS and PCI DSS catalogs are partial: they list only the requirements an
 endpoint can show evidence for, with titles written for this project. The
 standards themselves have the authoritative text, and every report from a
-partial catalog says it is a subset. DISA has sunset the Server 2019 STIG, so
+partial catalog says it is a subset. SOX has no control list of its own, so the
+SOX catalog is the IT general controls auditors commonly test, in their four
+areas, with IDs written for this project. Half are processes an endpoint can't
+show, so those are Manual, and each one's note names the evidence an auditor
+asks for: the report is also a checklist for the rest of the audit. Your
+auditor's ITGC matrix decides what is in scope. DISA has sunset the Server 2019 STIG, so
 its catalogs stay at V3R8, its final release, and those scans say so. [frameworks/README.md](frameworks/README.md)
 has the sources and the catalog format.
 
@@ -693,8 +699,8 @@ packs with `dotnet`, which fails on a machine with a newer .NET SDK.
 ## Updating the catalogs
 
 The NIST and DISA STIG catalogs are generated from published data by
-`tools/Update-FrameworkCatalog.ps1`; the CMMC, CIS, PCI DSS and HIPAA catalogs are
-written by hand.
+`tools/Update-FrameworkCatalog.ps1`; the CMMC, CIS, PCI DSS, HIPAA and SOX catalogs
+are written by hand.
 
 ```powershell
 .\tools\Update-FrameworkCatalog.ps1                                  # rebuild from the pinned sources
@@ -743,6 +749,7 @@ and I decide what ships.
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 1.1.0 | 2026-12-08 | New framework: SOX IT general controls (`-Framework SOX-ITGC`), 30 controls in the four areas auditors test (access to programs and data, program changes, program development, computer operations). The 15 an endpoint can show evidence for use the existing checks plus audit policy for account and group changes; the other 15 are Manual, and each note names the evidence an auditor asks for. SOX has no control list, so the IDs and titles are the project's own and the catalog is partial. A partial catalog can give its own reason with `PartialNote`, which the console and HTML report show in place of the usual "lists only the requirements an endpoint can show evidence for". The scanner and the roll-up pass `-NoTypeInformation` to `Export-Csv` only on Windows PowerShell 5.1, which needs it; PowerShell 7 ignores it and, from 7.6, warned that it is obsolete. |
 | 1.0.3 | 2026-11-16 | Tests only; the scanner is unchanged. `Test-ComplianceScan.ps1`, `Test-ComplianceScanLint.ps1` and the CI check `tests/ci/Test-ScheduledScanTask.ps1` end with the summary banner from the new `tools/Write-TestSummary.ps1`, the format the JobSweep repository uses: a coloured `#` banner with the status and pass, fail and skip counts, the target, run time and PowerShell version, one table, and a RESULT bar. The suite's table has a row per test file, or with `-BothEditions` a row per edition. `Test-ComplianceScanLint.ps1 -BothEditions` lints under Windows PowerShell 5.1 and PowerShell 7 with one summary. A test or lint run that throws counts as a failure and the summary still prints. The scheduled-task check reports each step, so a failure no longer hides the checks after it; they are counted as skipped. |
 | 1.0.2 | 2026-11-10 | README: a How this is built section on how the scanner is written, reviewed, tested and released. No code changes. |
 | 1.0.1 | 2026-11-09 | Docs. `tools/Build-Module.ps1` help and the README's new Publishing the module section give the command that works: `Publish-PSResource` with the manifest file. Given the module folder, it reads `ComplianceScan.example.psd1` and stops with "No author was provided", and `Publish-Module` fails to pack on a machine with a newer .NET SDK. The build prints the publish command. The Power BI Requirements grid's key reads "- (dash) N/A", since a bare dash after a comma was easy to miss. |

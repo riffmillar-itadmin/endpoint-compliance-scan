@@ -4,7 +4,8 @@
     frameworks, chosen at run time: CMMC, NIST SP 800-171 Rev 3, NIST SP 800-53
     Rev 5, the DISA STIGs for Windows 11, Windows Server 2019, 2022 and 2025,
     Windows Defender Firewall, Active Directory Domain and Forest, and Windows
-    PAW, CIS Controls v8.1, NIST CSF 2.0, PCI DSS 4.0.1 or HIPAA.
+    PAW, CIS Controls v8.1, NIST CSF 2.0, PCI DSS 4.0.1, HIPAA, or SOX IT
+    general controls.
 
 .DESCRIPTION
     Read-only. The scan changes no setting and writes nothing to the registry. Its
@@ -252,6 +253,12 @@
     1.0.3  2026-11-16  Tests: the test, lint and scheduled-task CI scripts
                        end with the same summary banner as JobSweep's.
                        Lint takes -BothEditions. No scanner changes.
+    1.1.0  2026-12-08  SOX IT general controls (SOX-ITGC): 30 controls in
+                       four areas, 15 with endpoint evidence, the rest
+                       Manual with the evidence an auditor asks for. A
+                       partial catalog can say why with PartialNote.
+                       Export-Csv gets -NoTypeInformation on 5.1 only;
+                       PowerShell 7 warned that it is obsolete.
 #>
 
 [CmdletBinding()]
@@ -273,7 +280,12 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 
-$ComplianceScanVersion = '1.0.3'
+# Export-Csv options. -NoTypeInformation is needed on Windows PowerShell 5.1 and
+# obsolete from PowerShell 6, where it only prints a warning.
+$CsvOption = @{ Encoding = 'UTF8' }
+if ($PSVersionTable.PSVersion.Major -lt 6) { $CsvOption.NoTypeInformation = $true }
+
+$ComplianceScanVersion = '1.1.0'
 $SnapshotSchemaVersion = 6
 # Older schemas this version still reads. Schema 5 has no Meta.AsSystem, which
 # reads as a scan run by a user.
@@ -1814,6 +1826,14 @@ function Resolve-FrameworkLevel {
     throw "Level '$Level' is not one of $($Catalog.Id)'s levels: $($levels -join ', ')."
 }
 
+function Get-PartialCatalogNotice {
+    # What a report says about a catalog with Complete = $false: its own
+    # PartialNote, or that it lists only what an endpoint can show evidence for.
+    param($Catalog)
+    if ($Catalog.Contains('PartialNote') -and $Catalog.PartialNote) { return "$($Catalog.PartialNote)" }
+    return 'This catalog lists only the requirements an endpoint can show evidence for; the rest of the framework is assessed elsewhere.'
+}
+
 function Format-RequirementReference {
     # The ID a report shows, from the catalog's PracticeFormat, such as
     # '{Family}.{Level}-{Id}' for CMMC (AC.L2-3.1.8). Default: the Id.
@@ -2836,9 +2856,7 @@ function Write-ScanSummary {
     Write-Wrapped ('  ' + 'Computer'.PadRight($label - 2) + "$($meta.ComputerName), collected $when UTC (endpoint-compliance-scan $ComplianceScanVersion)") $label Cyan
     Write-Wrapped ('  ' + 'Totals'.PadRight($label - 2) + "$($reqs.Count) requirements: " + ($counts -join ', ')) $label Cyan
     Write-Host ''
-    if (-not $Catalog.Complete) {
-        Write-Wrapped 'This catalog lists only the requirements an endpoint can show evidence for; the rest of the framework is assessed elsewhere.' -Colour Yellow
-    }
+    if (-not $Catalog.Complete) { Write-Wrapped (Get-PartialCatalogNotice $Catalog) -Colour Yellow }
     if ($Evaluation.PlatformWarning) { Write-Wrapped $Evaluation.PlatformWarning -Colour Yellow }
     if (-not $meta.IsElevated) { Write-Wrapped 'Not elevated: checks that need elevation are Skipped.' -Colour Yellow }
     # Fixed-width rows rather than Format-Table, which renders nothing when the
@@ -3000,7 +3018,7 @@ function ConvertTo-HtmlReport {
     $null = $sb.Append("<p class=""meta"">$(ConvertTo-HtmlText $meta.ComputerName) &middot; level $(ConvertTo-HtmlText $Evaluation.Level) &middot; collected $when UTC &middot; $(ConvertTo-HtmlText (Get-Prop $meta 'OSCaption')) $(ConvertTo-HtmlText (Get-Prop $meta 'OSVersion')) &middot; endpoint-compliance-scan $ComplianceScanVersion &middot; scan $(ConvertTo-HtmlText (Get-ScanId $Snapshot))</p>")
     $banners = @()
     if ($Evaluation.PlatformWarning) { $banners += $Evaluation.PlatformWarning }
-    if (-not $Catalog.Complete) { $banners += 'This catalog lists only the requirements an endpoint can show evidence for; the rest of the framework is assessed elsewhere.' }
+    if (-not $Catalog.Complete) { $banners += Get-PartialCatalogNotice $Catalog }
     if (-not $meta.IsElevated) { $banners += 'Not elevated: checks that need elevation are Skipped.' }
     $banners += @($Notice | Where-Object { $_ })
     foreach ($b in $banners) { $null = $sb.Append("<p class=""banner"">$(ConvertTo-HtmlText $b)</p>") }
@@ -3430,7 +3448,7 @@ function Export-ScanReport {
     $files = @()
     $utf8 = [Text.UTF8Encoding]::new($false)
 
-    $Evaluation.Requirements | Export-Csv -LiteralPath "$base.csv" -NoTypeInformation -Encoding UTF8
+    $Evaluation.Requirements | Export-Csv -LiteralPath "$base.csv" @CsvOption
     $files += "$base.csv"
 
     $report = [ordered]@{
@@ -3673,7 +3691,7 @@ function Write-ScanLog {
     $entry = [ordered]@{ TimeUtc = $Now.ToUniversalTime().ToString('yyyy-MM-ddTHH:mm:ssZ', $culture) }
     foreach ($k in $Row.Keys) { $entry[$k] = $Row[$k] }
     @($kept) + @([pscustomobject]$entry) | Select-Object -Property @($entry.Keys) |
-        Export-Csv -LiteralPath $LogPath -NoTypeInformation -Encoding UTF8
+        Export-Csv -LiteralPath $LogPath @CsvOption
 }
 
 function Get-CatalogNotice {

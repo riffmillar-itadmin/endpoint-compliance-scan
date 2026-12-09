@@ -162,6 +162,17 @@ Describe 'Roll-up report' {
         $csv[0].'WESTMARK-A' | Should -Be 'Fail'
     }
 
+    It 'writes both CSVs with no type line and no obsolete-parameter warning (regression: -NoTypeInformation warned on PowerShell 7)' {
+        $dir = Get-TestFolder
+        $null = Write-FakeReport $dir 'WESTMARK-A' '2026-10-26T10:00:00Z'
+        $all = @(Invoke-TestRollup $dir 3>&1)
+        @($all | Where-Object { $_ -is [Management.Automation.WarningRecord] -and "$_" -match 'NoTypeInformation' }).Count | Should -Be 0
+        $written = @($all | Where-Object { $_ -isnot [Management.Automation.WarningRecord] })
+        $csvs = @($written[0].Files | Where-Object { $_ -like '*.csv' })
+        $csvs.Count | Should -Be 2
+        foreach ($f in $csvs) { @(Get-Content -LiteralPath $f -TotalCount 1)[0] | Should -Not -Match '^#TYPE' -Because $f }
+    }
+
     It 'encodes names and titles in the page' {
         $dir = Get-TestFolder
         $null = Write-FakeReport $dir 'WESTMARK-A' '2026-10-26T10:00:00Z' -Title '<script>alert(1)</script>' -Fail 'R-1'
