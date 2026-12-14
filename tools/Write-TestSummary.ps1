@@ -51,7 +51,9 @@ function Write-TestSummary {
     $lines += "Run:     $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
     $lines += "PS:      $($PSVersionTable.PSEdition) $($PSVersionTable.PSVersion)"
     if ($table) { $lines += ''; $lines += $table }
-    $lines += @('', $bar, "##  RESULT: $status  ($counts)", $bar)
+    # A blank line after the closing bar keeps the prompt, or the next
+    # summary, from running into it.
+    $lines += @('', $bar, "##  RESULT: $status  ($counts)", $bar, '')
     foreach ($l in $lines) {
         if ($l -like '##*') { Write-Host $l -ForegroundColor $color } else { Write-Host $l }
     }
