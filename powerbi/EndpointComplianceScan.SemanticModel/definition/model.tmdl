@@ -16,6 +16,8 @@ ref table Records
 ref table Scans
 ref table FleetWeek
 ref table Frameworks
+ref table Status
+ref table 'Report mode'
 
 ref cultureInfo en-US
 

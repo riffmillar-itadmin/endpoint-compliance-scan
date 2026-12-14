@@ -1,0 +1,46 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
+  "name": "FindingsTitle",
+  "position": {
+    "x": 16,
+    "y": 10,
+    "z": 1000,
+    "width": 560,
+    "height": 48,
+    "tabOrder": 1000
+  },
+  "visual": {
+    "visualType": "textbox",
+    "objects": {
+      "general": [
+        {
+          "properties": {
+            "paragraphs": [
+              {
+                "textRuns": [
+                  {
+                    "value": "Endpoint compliance",
+                    "textStyle": {
+                      "fontFamily": "Segoe UI Variable Display Semibold",
+                      "fontSize": "20px"
+                    }
+                  }
+                ]
+              },
+              {
+                "textRuns": [
+                  {
+                    "value": "Latest scan of each machine, from the scan reports in ReportFolder. Evidence, not a verdict.",
+                    "textStyle": {
+                      "fontSize": "12px"
+                    }
+                  }
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  }
+}

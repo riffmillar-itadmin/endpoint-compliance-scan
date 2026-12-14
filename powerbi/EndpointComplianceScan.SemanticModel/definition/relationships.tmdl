@@ -10,3 +10,6 @@ relationship 26d92555-4fd2-50ff-ab80-8adcc3ddf27a
 	fromColumn: FleetWeek.Framework
 	toColumn: Frameworks.Framework
 
+relationship 6685b9be-7333-5b5c-821e-c4d89ed9b78f
+	fromColumn: Records.State
+	toColumn: Status.Status

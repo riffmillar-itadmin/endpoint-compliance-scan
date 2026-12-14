@@ -11,6 +11,117 @@ table Records
 		formatString: 0
 		lineageTag: a6c60639-9306-5fd7-9376-8fd850e0d1d4
 
+	/// Results in context; 0 rather than blank, so every status tile shows.
+	measure 'Result count' = COUNTROWS(Records) + 0
+		formatString: 0
+		lineageTag: c0f952ec-f263-5b6a-b6fa-08cc45e54e3b
+
+	/// Share of the results in context that have this status.
+	measure '% of checks' = DIVIDE(COUNTROWS(Records), CALCULATE(COUNTROWS(Records), ALL('Status')))
+		formatString: 0%
+		lineageTag: c371eb79-fa30-58aa-b9f3-4573a2abb58d
+
+	/// Pass out of Pass, Fail, Error. Skipped and other states are left out; a status filter doesn't change it.
+	measure 'Pass rate' =
+			VAR passed = CALCULATE(COUNTROWS(Records), REMOVEFILTERS('Status'), Records[State] = "Pass")
+			VAR judged = CALCULATE(COUNTROWS(Records), REMOVEFILTERS('Status'), Records[State] IN { "Pass", "Fail", "Error" })
+			RETURN DIVIDE(passed, judged)
+		formatString: 0.0%
+		lineageTag: 6a2e1e8e-3b29-5e3e-b25c-6e07fa1283d5
+
+	measure 'Fail checks' = CALCULATE(COUNTROWS(Records), Records[State] = "Fail") + 0
+		formatString: 0
+		lineageTag: d8588e28-d9c1-56f7-b011-91026922b8f9
+
+	measure 'Error checks' = CALCULATE(COUNTROWS(Records), Records[State] = "Error") + 0
+		formatString: 0
+		lineageTag: 4941578a-e00b-5118-8aaf-5f9671bca8a4
+
+	/// The colour of the status in context, for the theme in use (Report mode).
+	measure 'Status colour' = IF(SELECTEDVALUE('Report mode'[Mode], "Light") = "Dark", SELECTEDVALUE('Status'[Dark]), SELECTEDVALUE('Status'[Light]))
+		lineageTag: e0279e79-cffd-50e5-a623-caac0ca138d5
+
+	measure 'Fail colour' = CALCULATE([Status colour], REMOVEFILTERS('Status'), 'Status'[Status] = "Fail")
+		isHidden
+		lineageTag: 1dc83ecd-39bc-5475-b71a-626841608c91
+
+	measure 'Error colour' = CALCULATE([Status colour], REMOVEFILTERS('Status'), 'Status'[Status] = "Error")
+		isHidden
+		lineageTag: 93a36567-cf54-580e-b53e-0b8ed62dac0b
+
+	measure 'Pass colour' = CALCULATE([Status colour], REMOVEFILTERS('Status'), 'Status'[Status] = "Pass")
+		isHidden
+		lineageTag: b72b8add-895a-5a3d-a2cf-7482e049f8d9
+
+	measure 'Skipped colour' = CALCULATE([Status colour], REMOVEFILTERS('Status'), 'Status'[Status] = "Skipped")
+		isHidden
+		lineageTag: c84c57d6-0f9c-55d9-90a5-930da9976d77
+
+	measure 'Accepted colour' = CALCULATE([Status colour], REMOVEFILTERS('Status'), 'Status'[Status] = "Accepted")
+		isHidden
+		lineageTag: 9f30a086-bce6-5041-85dc-7d835412b04f
+
+	measure 'Manual colour' = CALCULATE([Status colour], REMOVEFILTERS('Status'), 'Status'[Status] = "Manual")
+		isHidden
+		lineageTag: 391f5003-0f43-5688-8bff-fb64f40b0793
+
+	measure 'NotApplicable colour' = CALCULATE([Status colour], REMOVEFILTERS('Status'), 'Status'[Status] = "NotApplicable")
+		isHidden
+		lineageTag: d1b1b579-a7ac-5f82-a3f8-43ae986aa340
+
+	/// The count and share a status tile shows.
+	measure 'Tile value' = FORMAT([Result count], "0") & "  " & FORMAT([% of checks], "0%")
+		isHidden
+		lineageTag: 3cdb887a-c6aa-5d73-930c-156bed42f26e
+
+	/// Text of the reset tile: blank when no slicer filters the page.
+	measure 'Filter summary' =
+			VAR n =
+			    INT(ISFILTERED('Status'[Label])) +
+			    INT(ISFILTERED('Status'[Status])) +
+			    INT(ISFILTERED('Records'[Family])) +
+			    INT(ISFILTERED('Records'[RequirementLevel])) +
+			    INT(ISFILTERED('Scans'[ComputerName])) +
+			    INT(ISFILTERED('Scans'[ScanDate])) +
+			    INT(ISFILTERED('Frameworks'[FrameworkName]))
+			RETURN IF(n > 0, UNICHAR(8634) & " Reset filters")
+		lineageTag: 7f109bd3-5dd5-5002-9811-65bd89fec633
+
+	/// The reset tile's text. A button with blank text shows its default label, so a no-break space stands in.
+	measure 'Reset label' = IF(ISBLANK([Filter summary]), UNICHAR(160), [Filter summary])
+		isHidden
+		lineageTag: 41eb42f4-8ece-5546-b6e1-857ccc146c7c
+
+	/// The reset tile takes the page colour, and so disappears, when nothing is filtered.
+	measure 'Reset fill' =
+			VAR isDark = SELECTEDVALUE('Report mode'[Mode], "Light") = "Dark"
+			RETURN IF(ISBLANK([Filter summary]), IF(isDark, "#18191d", "#eceef1"), IF(isDark, "#eceef1", "#15171b"))
+		isHidden
+		lineageTag: b35e0fe3-5315-5872-a654-ba33bb7b20ee
+
+	measure 'Reset text colour' = IF(SELECTEDVALUE('Report mode'[Mode], "Light") = "Dark", "#18191d", "#ffffff")
+		isHidden
+		lineageTag: d7a9e668-543a-55cf-8412-a21bd73d63af
+
+	/// The machine on the Machine detail page.
+	measure 'Machine heading' = IF(HASONEVALUE(Scans[ComputerName]), SELECTEDVALUE(Scans[ComputerName]), "Select a machine on Overview, then Machine detail " & UNICHAR(8250))
+		lineageTag: 8830f63f-19b6-52e7-9c88-978995462510
+
+	/// The requirement on the Finding detail page.
+	measure 'Finding heading' = IF(HASONEVALUE(Records[Reference]), SELECTEDVALUE(Records[Reference]) & " " & UNICHAR(183) & " " & SELECTEDVALUE(Records[Title]), "Drill through from Findings to see one requirement")
+		lineageTag: 630de7f5-6f9d-557a-ab2a-6f5803eb02c0
+
+	measure 'Finding family' = SELECTEDVALUE(Records[Family])
+		lineageTag: 1eea1cf5-e2b6-5865-a6af-6073d7be16fb
+
+	measure 'Finding level' = SELECTEDVALUE(Records[RequirementLevel])
+		lineageTag: 02ca15de-e827-5e31-9b95-aab80183d837
+
+	/// The earliest scan in which it was Fail or Error.
+	measure 'First open' = CALCULATE(MIN(Records[CollectedUtc]), Records[State] IN { "Fail", "Error" }, REMOVEFILTERS(Scans[IsLatest]))
+		formatString: yyyy-mm-dd
+		lineageTag: 071bcbce-629e-59ae-a35d-203a7956191a
+
 	column ScanKey
 		dataType: string
 		isHidden

@@ -264,6 +264,11 @@
                        Requirements tile reads Show all whenever a state,
                        family or search filter hides a row, and clears them.
                        Test summaries end with a blank line.
+    1.2.0  2026-12-14  Power BI template in the shared audit-report design:
+                       light and dark themes, status tiles and slicers, a
+                       pass-rate trend, Findings and Finding detail pages,
+                       Fails only bookmarks. HTML report colours match it;
+                       Skipped is grey, not amber.
 #>
 
 [CmdletBinding()]
@@ -290,7 +295,7 @@ $ErrorActionPreference = 'Stop'
 $CsvOption = @{ Encoding = 'UTF8' }
 if ($PSVersionTable.PSVersion.Major -lt 6) { $CsvOption.NoTypeInformation = $true }
 
-$ComplianceScanVersion = '1.1.1'
+$ComplianceScanVersion = '1.2.0'
 $SnapshotSchemaVersion = 6
 # Older schemas this version still reads. Schema 5 has no Meta.AsSystem, which
 # reads as a scan run by a user.
@@ -2940,11 +2945,13 @@ function ConvertTo-HtmlText {
 }
 
 $HtmlStyle = @'
-:root { --bg: #ffffff; --fg: #1d2330; --muted: #5b6475; --line: #d9dde5; --panel: #f4f6f9;
-  --pass: #1e7b45; --fail: #b3261e; --error: #8e24aa; --accepted: #0f6e6e; --skipped: #9a6700; --manual: #3d5a99; --na: #6b7280; }
+:root { --bg: #ffffff; --fg: #15171b; --muted: #575e69; --line: #e1e4e8; --panel: #f4f5f7;
+  --pass: #1a7f37; --fail: #cf222e; --error: #8250df; --accepted: #0f6e6e; --skipped: #575e69; --manual: #3d5a99; --na: #575e69;
+  --warn: #8a5c00; }
 @media (prefers-color-scheme: dark) {
-  :root { --bg: #14171d; --fg: #e6e9ef; --muted: #9aa3b2; --line: #2c323d; --panel: #1c2028;
-    --pass: #4cc38a; --fail: #ff7b72; --error: #d2a8ff; --accepted: #5cd6d6; --skipped: #e3b341; --manual: #8cb4ff; --na: #9ca3af; }
+  :root { --bg: #18191d; --fg: #eceef1; --muted: #a3a8b0; --line: #3b3e45; --panel: #24262b;
+    --pass: #5cd08a; --fail: #ff7b72; --error: #c3a3ff; --accepted: #5cd6d6; --skipped: #a3a8b0; --manual: #8cb4ff; --na: #a3a8b0;
+    --warn: #f0b13c; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; padding: 24px 16px 48px; background: var(--bg); color: var(--fg);
@@ -2953,7 +2960,7 @@ main { max-width: 1200px; margin: 0 auto; }
 h1 { font-size: 20px; margin: 0 0 4px; }
 h2 { font-size: 15px; margin: 28px 0 8px; }
 .meta { color: var(--muted); margin: 0 0 12px; }
-.banner { border-left: 4px solid var(--skipped); background: var(--panel); padding: 8px 12px; margin: 8px 0; }
+.banner { border-left: 4px solid var(--warn); background: var(--panel); padding: 8px 12px; margin: 8px 0; }
 .counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 .count { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; min-width: 104px; background: var(--panel); }
 .count b { display: block; font-size: 20px; }

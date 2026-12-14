@@ -101,5 +101,6 @@
         "isLockedInViewMode": true
       }
     ]
-  }
+  },
+  "visibility": "HiddenInViewMode"
 }

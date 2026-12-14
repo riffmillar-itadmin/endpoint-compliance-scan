@@ -390,13 +390,26 @@ fill in all three:
 The template ships without parameter values, so it can't fill these in. To
 change them later, choose Transform data, then Edit parameters.
 
-The template has four pages. When the folder holds several frameworks, pick
-one in the Framework slicer on the first three.
+The template has four pages, plus Machine detail and Finding detail to drill
+through to. When the folder holds several frameworks, pick one in the
+Framework slicer.
 
-- **Overview.** Each machine's latest scan: machines, stale machines, and Fail
-  and Error totals, states by machine, and a table of every machine with its
-  state counts, age, level, version and flags (Stale, Not elevated, Platform
-  warning).
+- **Overview.** Each machine's latest scan. Status tiles give the number and
+  share of requirements in each state; choose one to filter the page, and the
+  reset tile beside them clears every slicer (in Power BI Desktop, Ctrl+click
+  a button; a click is enough in the service). Slicers for scan date, machine,
+  framework, family, level and state sit above them and carry over to
+  Findings. Below: the pass rate by scan date (Pass out of Pass, Fail and
+  Error, across every scan, not only the latest), open requirements by family,
+  a table of every machine with its age, level, Fail and Error counts and flags
+  (Stale, Not elevated, Platform warning), and the requirements not passing.
+  **Fails only** sets the State slicer and tiles to Fail; **Reset filters**
+  clears the slicers.
+- **Findings.** The same slicers and tiles, failing requirements by family, and
+  every requirement to act on (Fail or Error) on the latest scans, by machine.
+  Select a row and choose **Finding detail ›** for its Finding detail: the
+  requirement's evidence, findings and notes on each machine's latest scan, and
+  its state in every scan.
 - **Trends.** Fail and Error for each scan in the trend window, a line per
   machine, and a week-by-week line for all machines that counts each machine by
   its latest scan at the end of the week. A machine's line breaks where its
@@ -405,15 +418,27 @@ one in the Framework slicer on the first three.
 - **Requirements.** The latest scans as a grid of requirements by machine (F
   Fail, E Error, A Accepted, S Skipped, M Manual, P Pass, and a dash for N/A), with the most
   failing requirements beside it. Family and State slicers narrow it.
-- **Machine detail.** Hover over or right-click a machine on another page and
-  choose Drill through. It lists the machine's requirements with findings, evidence and
+- **Machine detail.** Select a machine in Overview's Machines table and choose
+  **Machine detail ›**. It names the machine and lists the machine's requirements with findings, evidence and
   notes.
 
 ![Power BI template: the Overview page for four sample machines](docs/images/powerbi-overview.png)
 
-Like the scan's own reports, the template shows counts and states, never a
-score. Refresh after new scans arrive. The template keeps no data, but a
+Like the scan's own reports, the template shows counts and states and never
+grades a machine; the pass-rate trend shows how the share of passing
+requirements moves from scan to scan. Refresh after new scans arrive. The template keeps no data, but a
 `.pbix` saved from it does, so treat that file like the reports.
+
+#### Light and dark
+
+The template uses `audit-report-light.json`, the theme the audit tools share.
+Every state has a glyph and its name (`✕ Fail`, `! Error`, `✓ Pass`,
+`○ Skipped`, `◇ Accepted`, `✎ Manual`, `– N/A`), and each status colour has a
+contrast of at least 4.5:1 on the cards and table rows. For the dark version,
+choose View, then Themes, then Browse for themes, and pick
+`powerbi/themes/audit-report-dark.json`. Then change the one value in the
+`Report mode` table from `Light` to `Dark` (it's a calculated table, so edit
+its formula), so the status colours switch with the theme.
 
 The template's source is the Power BI project in [powerbi/](powerbi/), plain text
 that Power BI Desktop opens directly (`EndpointComplianceScan.pbip`). To use the
@@ -749,6 +774,7 @@ and I decide what ships.
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 1.2.0 | 2026-12-14 | The Power BI template takes the design shared by the audit tools. A light theme (a dark one ships beside it in `powerbi/themes`), status tiles with the count and share of each state that filter the page, and a reset tile that appears while a slicer is on. Scan date, Machine, Framework, Family, Level and Status slicers, synced across pages. Overview adds a pass rate by scan date (Pass out of Pass, Fail and Error) and the requirements not passing; a new Findings page lists the requirements to act on, with a Finding detail button to a new Finding detail page (Overview has Finding detail and Machine detail buttons too): the requirement's evidence on each machine and its state in every scan. Fails only bookmarks and Reset filters buttons. Every state shows a glyph and its name, so colour is never the only cue. The HTML report uses the same status colours: Skipped is now grey, as in the other audit tools, with amber kept for warnings. No scan changes. |
 | 1.1.1 | 2026-12-14 | The HTML report's count tiles are filters. Choose a state tile, such as Fail or Manual, to show only those requirements (the state checkboxes follow); choose it again to show all. The Requirements tile reads Show all whenever a state, family or search filter hides a row, and clears every filter. The report opens with its usual filter (Fail, Error, Accepted deviation and Skipped), so it opens reading Show all. A tile with a count of 0 isn't clickable. No scan changes. The summary that the test and lint scripts end with prints one blank line after the closing RESULT bar, and the next script's first edition header adds none, so test and lint summaries are spaced the same. |
 | 1.1.0 | 2026-12-08 | New framework: SOX IT general controls (`-Framework SOX-ITGC`), 30 controls in the four areas auditors test (access to programs and data, program changes, program development, computer operations). The 15 an endpoint can show evidence for use the existing checks plus audit policy for account and group changes; the other 15 are Manual, and each note names the evidence an auditor asks for. SOX has no control list, so the IDs and titles are the project's own and the catalog is partial. A partial catalog can give its own reason with `PartialNote`, which the console and HTML report show in place of the usual "lists only the requirements an endpoint can show evidence for". The scanner and the roll-up pass `-NoTypeInformation` to `Export-Csv` only on Windows PowerShell 5.1, which needs it; PowerShell 7 ignores it and, from 7.6, warned that it is obsolete. |
 | 1.0.3 | 2026-11-16 | Tests only; the scanner is unchanged. `Test-ComplianceScan.ps1`, `Test-ComplianceScanLint.ps1` and the CI check `tests/ci/Test-ScheduledScanTask.ps1` end with the summary banner from the new `tools/Write-TestSummary.ps1`, the format the JobSweep repository uses: a coloured `#` banner with the status and pass, fail and skip counts, the target, run time and PowerShell version, one table, and a RESULT bar. The suite's table has a row per test file, or with `-BothEditions` a row per edition. `Test-ComplianceScanLint.ps1 -BothEditions` lints under Windows PowerShell 5.1 and PowerShell 7 with one summary. A test or lint run that throws counts as a failure and the summary still prints. The scheduled-task check reports each step, so a failure no longer hides the checks after it; they are counted as skipped. |
