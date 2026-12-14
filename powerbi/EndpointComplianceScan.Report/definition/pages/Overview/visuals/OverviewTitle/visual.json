@@ -3,10 +3,10 @@
   "name": "OverviewTitle",
   "position": {
     "x": 16,
-    "y": 8,
-    "width": 760,
-    "height": 64,
+    "y": 10,
     "z": 1000,
+    "width": 560,
+    "height": 48,
     "tabOrder": 1000
   },
   "visual": {
@@ -19,10 +19,10 @@
               {
                 "textRuns": [
                   {
-                    "value": "Endpoint compliance: latest scan per machine",
+                    "value": "Endpoint compliance",
                     "textStyle": {
-                      "fontSize": "20pt",
-                      "fontWeight": "bold"
+                      "fontFamily": "Segoe UI Variable Display Semibold",
+                      "fontSize": "20px"
                     }
                   }
                 ]
@@ -30,9 +30,9 @@
               {
                 "textRuns": [
                   {
-                    "value": "Evidence for an assessment, not a verdict: no score. Hover over or right-click a machine, then Drill through, for its requirements.",
+                    "value": "Latest scan of each machine, from the scan reports in ReportFolder. Evidence, not a verdict.",
                     "textStyle": {
-                      "fontSize": "10pt"
+                      "fontSize": "12px"
                     }
                   }
                 ]

@@ -289,6 +289,18 @@ table Scans
 
 		annotation SummarizationSetBy = User
 
+	/// The day of the collection time (UTC), for the date slicer and the pass-rate trend.
+	column ScanDate
+		dataType: dateTime
+		formatString: yyyy-mm-dd
+		lineageTag: dfc02e21-89f4-5062-a391-ac8654acd0ba
+		summarizeBy: none
+		sourceColumn: ScanDate
+
+		annotation SummarizationSetBy = User
+
+		annotation UnderlyingDateTimeDataType = Date
+
 	partition Scans = m
 		mode: import
 		source =
@@ -343,7 +355,8 @@ table Scans
 				        if [PlatformWarning] <> null and [PlatformWarning] <> "" then "Platform warning" else null}), ", "), type text),
 				    Renamed = Table.RenameColumns(Flags, {{"FrameworkLevel", "Level"}, {"NotApplicable", "N/A"}}),
 				    Kept = Table.RemoveColumns(Renamed, {"Segments", "SegmentStart"}),
-				    Typed = Table.TransformColumnTypes(Kept, {
+				    Dated = Table.AddColumn(Kept, "ScanDate", each Date.From([CollectedUtc]), type date),
+				    Typed = Table.TransformColumnTypes(Dated, {
 				        {"ScanKey", type text}, {"ScanId", type text}, {"ComputerName", type text}, {"CollectedUtc", type datetime},
 				        {"OSCaption", type text}, {"OSVersion", type text}, {"Framework", type text}, {"FrameworkName", type text},
 				        {"Level", type text}, {"ToolVersion", type text}, {"IsElevated", type logical}, {"PlatformWarning", type text},

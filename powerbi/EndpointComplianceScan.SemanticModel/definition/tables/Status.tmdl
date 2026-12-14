@@ -1,0 +1,79 @@
+/// One row per result status: its order, glyph and colours. The theme can't colour a
+/// category by its value, so visuals read [Status colour]. Shared with the other audit tools.
+table Status
+	lineageTag: 3d1c7f7e-3a5d-5e36-a24c-dae7d4805f92
+
+	column Status
+		dataType: string
+		lineageTag: 91eb84ab-ad2d-599e-810f-5dc68fb76fde
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Status]
+		sortByColumn: Sort
+
+		annotation SummarizationSetBy = Automatic
+
+	column Sort
+		dataType: int64
+		isHidden
+		formatString: 0
+		lineageTag: a683ef8f-ea67-5d30-8b46-b7c788c87001
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Sort]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Light
+		dataType: string
+		isHidden
+		lineageTag: 662f4961-a199-547a-9d1e-623894d18623
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Light]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Dark
+		dataType: string
+		isHidden
+		lineageTag: ae10a763-c9d5-501e-9323-54e8405fe987
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Dark]
+
+		annotation SummarizationSetBy = Automatic
+
+	/// A shape for each status, so colour is never the only cue.
+	column Glyph = SWITCH('Status'[Status], "Fail", UNICHAR(10005), "Error", UNICHAR(33), "Pass", UNICHAR(10003), "Skipped", UNICHAR(9675), "Accepted", UNICHAR(9671), "Manual", UNICHAR(9998), "NotApplicable", UNICHAR(8211))
+		dataType: string
+		isHidden
+		lineageTag: f2621918-b132-56af-8fbc-0bba51317844
+		summarizeBy: none
+
+		annotation SummarizationSetBy = Automatic
+
+	/// The glyph and the status name, for slicers, tiles and tables.
+	column Label = 'Status'[Glyph] & " " & IF('Status'[Status] = "NotApplicable", "N/A", 'Status'[Status])
+		dataType: string
+		lineageTag: 9b15a5a4-8fc3-50b8-87db-994ebe292c54
+		summarizeBy: none
+		sortByColumn: Sort
+
+		annotation SummarizationSetBy = Automatic
+
+	partition Status = calculated
+		mode: import
+		source =
+				DATATABLE(
+					"Status", STRING, "Sort", INTEGER, "Light", STRING, "Dark", STRING,
+					{
+						{ "Fail", 1, "#cf222e", "#ff7b72" },
+						{ "Error", 3, "#8250df", "#c3a3ff" },
+						{ "Pass", 4, "#1a7f37", "#5cd08a" },
+						{ "Skipped", 5, "#575e69", "#a3a8b0" },
+						{ "Accepted", 6, "#0f6e6e", "#5cd6d6" },
+						{ "Manual", 7, "#3d5a99", "#8cb4ff" },
+						{ "NotApplicable", 8, "#575e69", "#a3a8b0" }
+					}
+				)

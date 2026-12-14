@@ -386,7 +386,7 @@ $RollupStyle = @'
 .grid td.c { text-align: center; font-weight: 600; padding: 4px 6px; }
 .grid th.m { writing-mode: vertical-rl; transform: rotate(180deg); white-space: nowrap; font-weight: 600; padding: 6px 4px; }
 .grid td.sticky, .grid th.sticky { position: sticky; left: 0; background: var(--bg); }
-.flag { color: var(--skipped); font-weight: 600; }
+.flag { color: var(--warn); font-weight: 600; }
 svg.trend { display: block; overflow: visible; }
 svg.trend polyline { fill: none; stroke: currentColor; stroke-width: 1.5; }
 svg.trend circle { fill: currentColor; }
