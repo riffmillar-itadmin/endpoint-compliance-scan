@@ -2019,6 +2019,31 @@ Describe 'Reports' {
         $html | Should -Match 'WESTMARK-PC01-20261020T150000Z'
     }
 
+    It 'makes each count tile with requirements a filter button, and the total tile a state-aware reset' {
+        $html = ConvertTo-HtmlReport $Eval (Get-Fixture) $Catalog
+        $reqs = @($Eval.Requirements)
+        $clickable = 0; $zero = 0
+        foreach ($s in 'Fail', 'Error', 'Accepted', 'Skipped', 'Manual', 'Pass', 'NotApplicable') {
+            $n = @($reqs | Where-Object { $_.State -eq $s }).Count
+            if ($n -gt 0) {
+                $clickable++
+                $html | Should -Match ('<button type="button" class="count" data-state="{0}" aria-pressed="false" title="Show only [^"]+"><b class="{0}">{1}</b>' -f $s, $n) -Because $s
+            } else {
+                $zero++
+                $html | Should -Not -Match ('data-state="{0}" aria-pressed' -f $s) -Because $s
+                $html | Should -Match ('<div class="count zero"><b class="{0}">0</b>' -f $s) -Because $s
+            }
+        }
+        # The fixture has both kinds, so neither branch passes vacuously.
+        $clickable | Should -BeGreaterThan 0
+        $zero | Should -BeGreaterThan 0
+        $html | Should -Match ('<button type="button" class="count reset" id="reset" aria-pressed="false"><b>{0}</b><span class="ra">Requirements</span><span class="rx">Show all</span></button>' -f $reqs.Count)
+        # The script finds the tiles and keeps the reset tile in step with every filter.
+        $html | Should -Match ([regex]::Escape("document.querySelectorAll('button.count[data-state]')"))
+        $html | Should -Match ([regex]::Escape("var filtered = states.length < boxes.length || !!family.value || !!q;"))
+        $html | Should -Match ([regex]::Escape("reset.classList.toggle('on', filtered);"))
+    }
+
     It 'escapes catalog and evidence text in the HTML report' {
         $fw = @{ Id = 'T'; Name = 'T <b>bold</b>'; Source = 'https://example.invalid'; Levels = @('One'); Complete = $false; Thresholds = @{}
             Requirements = @(@{ Id = '1'; Family = 'X&Y'; Level = 'One'; Title = '<script>alert(1)</script>'; Checks = @(); Note = 'a < b' }) }

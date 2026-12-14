@@ -57,7 +57,10 @@ $edition = "PowerShell $($PSVersionTable.PSVersion)"
 
 if ($BothEditions) {
     $results = foreach ($exe in 'powershell.exe', 'pwsh') {
-        Write-Host "`n==== $exe ====" -ForegroundColor Cyan
+        # A blank line between the editions, but none before the first: the
+        # summary printed before it, if any, already ends with one.
+        if ($exe -eq 'pwsh') { Write-Host '' }
+        Write-Host "==== $exe ====" -ForegroundColor Cyan
         if (-not (Get-Command $exe -ErrorAction SilentlyContinue)) {
             Write-Host "$exe not found, so this edition can't be linted." -ForegroundColor Red
             [pscustomobject][ordered]@{ Edition = $exe; Version = '-'; Analyzer = $version; Findings = '-'; Blocking = '-'; Result = 'MISSING' }

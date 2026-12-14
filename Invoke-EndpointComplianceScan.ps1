@@ -259,6 +259,11 @@
                        partial catalog can say why with PartialNote.
                        Export-Csv gets -NoTypeInformation on 5.1 only;
                        PowerShell 7 warned that it is obsolete.
+    1.1.1  2026-12-14  HTML report count tiles are filters: a state tile shows
+                       only that state (a second click clears it), and the
+                       Requirements tile reads Show all whenever a state,
+                       family or search filter hides a row, and clears them.
+                       Test summaries end with a blank line.
 #>
 
 [CmdletBinding()]
@@ -285,7 +290,7 @@ $ErrorActionPreference = 'Stop'
 $CsvOption = @{ Encoding = 'UTF8' }
 if ($PSVersionTable.PSVersion.Major -lt 6) { $CsvOption.NoTypeInformation = $true }
 
-$ComplianceScanVersion = '1.1.0'
+$ComplianceScanVersion = '1.1.1'
 $SnapshotSchemaVersion = 6
 # Older schemas this version still reads. Schema 5 has no Meta.AsSystem, which
 # reads as a scan run by a user.
@@ -2952,6 +2957,14 @@ h2 { font-size: 15px; margin: 28px 0 8px; }
 .counts { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
 .count { border: 1px solid var(--line); border-radius: 6px; padding: 8px 12px; min-width: 104px; background: var(--panel); }
 .count b { display: block; font-size: 20px; }
+button.count { font: inherit; color: inherit; text-align: left; cursor: pointer; }
+button.count:hover { border-color: var(--muted); }
+button.count:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+button.count[aria-pressed=true] { border-color: var(--fg); box-shadow: inset 0 0 0 1px var(--fg); }
+.count.zero { opacity: .55; }
+.count.reset .rx { display: none; font-weight: 600; }
+.count.reset.on { border-color: var(--fg); border-style: dashed; }
+.count.reset.on .rx { display: inline; } .count.reset.on .ra { display: none; }
 table { border-collapse: collapse; width: 100%; }
 table.fam { width: auto; min-width: 50%; }
 th, td { border-bottom: 1px solid var(--line); padding: 6px 8px; text-align: left; vertical-align: top; }
@@ -2967,7 +2980,7 @@ td.n { text-align: right; font-variant-numeric: tabular-nums; }
 details summary { cursor: pointer; }
 details div { margin: 6px 0 2px; white-space: pre-wrap; word-break: break-word; color: var(--muted); }
 .wrap { overflow-x: auto; }
-@media print { .filters { display: none; } tr { break-inside: avoid; } body { padding: 0; } }
+@media print { .filters, .count.reset .rx { display: none; } .count.reset .ra { display: inline; } tr { break-inside: avoid; } body { padding: 0; } }
 '@
 
 $HtmlScript = @'
@@ -2977,6 +2990,17 @@ $HtmlScript = @'
   var family = document.getElementById('family');
   var text = document.getElementById('text');
   var shown = document.getElementById('shown');
+  var tiles = Array.prototype.slice.call(document.querySelectorAll('button.count[data-state]'));
+  var reset = document.getElementById('reset');
+  function checkedStates() {
+    return boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
+  }
+  function showAll() {
+    boxes.forEach(function (b) { b.checked = true; });
+    family.value = '';
+    text.value = '';
+    apply();
+  }
   function apply() {
     var states = boxes.filter(function (b) { return b.checked; }).map(function (b) { return b.value; });
     var q = text.value.toLowerCase();
@@ -2989,7 +3013,27 @@ $HtmlScript = @'
       if (ok) { n++; }
     });
     shown.textContent = n + ' of ' + rows.length + ' shown';
+    // Tiles say what the table shows: a state tile is pressed while it is
+    // the only state shown, and the reset tile offers "Show all" whenever
+    // any filter (state, family or search) hides a row.
+    var only = states.length === 1 ? states[0] : '';
+    tiles.forEach(function (t) { t.setAttribute('aria-pressed', t.getAttribute('data-state') === only ? 'true' : 'false'); });
+    var filtered = states.length < boxes.length || !!family.value || !!q;
+    reset.classList.toggle('on', filtered);
+    reset.setAttribute('aria-pressed', filtered ? 'false' : 'true');
+    reset.title = filtered ? 'Clear every filter and show all requirements' : 'All requirements are shown';
   }
+  tiles.forEach(function (t) {
+    t.addEventListener('click', function () {
+      var s = t.getAttribute('data-state');
+      // A second click on the pressed tile clears the filter.
+      if (t.getAttribute('aria-pressed') === 'true') { showAll(); return; }
+      boxes.forEach(function (b) { b.checked = b.value === s; });
+      apply();
+      document.getElementById('reqs').scrollIntoView({ block: 'start' });
+    });
+  });
+  reset.addEventListener('click', showAll);
   boxes.forEach(function (b) { b.addEventListener('change', apply); });
   family.addEventListener('change', apply);
   text.addEventListener('input', apply);
@@ -3027,9 +3071,15 @@ function ConvertTo-HtmlReport {
     $null = $sb.Append('<div class="counts">')
     foreach ($s in $order) {
         $n = @($reqs | Where-Object { $_.State -eq $s }).Count
-        $null = $sb.Append("<div class=""count""><b class=""$s"">$n</b>$($label[$s])</div>")
+        # A tile filters the requirements table to its state; one with
+        # nothing to show isn't clickable.
+        if ($n -gt 0) {
+            $null = $sb.Append("<button type=""button"" class=""count"" data-state=""$s"" aria-pressed=""false"" title=""Show only $($label[$s])""><b class=""$s"">$n</b>$($label[$s])</button>")
+        } else {
+            $null = $sb.Append("<div class=""count zero""><b class=""$s"">$n</b>$($label[$s])</div>")
+        }
     }
-    $null = $sb.Append("<div class=""count""><b>$($reqs.Count)</b>Requirements</div></div>")
+    $null = $sb.Append("<button type=""button"" class=""count reset"" id=""reset"" aria-pressed=""false""><b>$($reqs.Count)</b><span class=""ra"">Requirements</span><span class=""rx"">Show all</span></button></div>")
 
     $null = $sb.Append('<h2>By family</h2><div class="wrap"><table class="fam"><thead><tr><th>Family</th>')
     foreach ($s in $order) { $null = $sb.Append("<th class=""n"">$($label[$s])</th>") }
