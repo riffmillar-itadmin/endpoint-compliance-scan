@@ -274,6 +274,8 @@
                        buttons and bright status tiles; rounded cards
                        with tinted title strips; bold numbers. New status
                        colours, shared with the HTML report.
+    1.3.1  2026-12-27  The Release carries the dark template too,
+                       EndpointComplianceScan-Dark.pbit. No code changes.
 #>
 
 [CmdletBinding()]
@@ -300,7 +302,7 @@ $ErrorActionPreference = 'Stop'
 $CsvOption = @{ Encoding = 'UTF8' }
 if ($PSVersionTable.PSVersion.Major -lt 6) { $CsvOption.NoTypeInformation = $true }
 
-$ComplianceScanVersion = '1.3.0'
+$ComplianceScanVersion = '1.3.1'
 $SnapshotSchemaVersion = 6
 # Older schemas this version still reads. Schema 5 has no Meta.AsSystem, which
 # reads as a scan run by a user.
