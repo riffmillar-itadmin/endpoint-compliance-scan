@@ -398,7 +398,7 @@ Framework slicer.
   share of requirements in each state; choose one to filter the page, and the
   reset tile beside them clears every slicer (in Power BI Desktop, Ctrl+click
   a button; a click is enough in the service). Slicers for scan date, machine,
-  framework, family, level and state sit above them and carry over to
+  framework, family, level and state sit under the title band and carry over to
   Findings. Below: the pass rate by scan date (Pass out of Pass, Fail and
   Error, across every scan, not only the latest), open requirements by family,
   a table of every machine with its age, level, Fail and Error counts and flags
@@ -431,11 +431,16 @@ requirements moves from scan to scan. Refresh after new scans arrive. The templa
 
 #### Light and dark
 
+Every page starts with a navy title band that holds the page title, the page
+tabs, the buttons and, on Overview and Findings, the status tiles, each filled
+with its state's bright colour. The band stays navy in both themes.
+
 The template uses `audit-report-light.json`, the theme the audit tools share.
 Every state has a glyph and its name (`✕ Fail`, `! Error`, `✓ Pass`,
 `○ Skipped`, `◇ Accepted`, `✎ Manual`, `– N/A`), and each status colour has a
 contrast of at least 4.5:1 on the cards and table rows. For the dark version,
-choose View, then Themes, then Browse for themes, and pick
+choose Import theme on the Design ribbon (View, then Themes, then Browse for themes in
+older Desktop), and pick
 `powerbi/themes/audit-report-dark.json`. Then change the one value in the
 `Report mode` table from `Light` to `Dark` (it's a calculated table, so edit
 its formula), so the status colours switch with the theme.
@@ -774,6 +779,7 @@ and I decide what ships.
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 1.3.0 | 2026-12-27 | The Power BI template has a new look, shared by the audit tools. Every page opens with a navy title band: the title in white over a short line saying what the page reads, the page tabs and the Fails only and Reset filters buttons as pills, and on Overview and Findings the status tiles, each filled with its own bright colour. The slicers sit under the band. Cards have rounded corners, a thin border and a tinted title strip, and big numbers are bold. The status colours change with it (Fail crimson, Error violet, Pass green, Accepted olive, Manual blue, Skipped and N/A slate), still at least 4.5:1 on cards and rows in both themes, and the HTML report uses the same ones. No scan changes. |
 | 1.2.0 | 2026-12-14 | The Power BI template takes the design shared by the audit tools. A light theme (a dark one ships beside it in `powerbi/themes`), status tiles with the count and share of each state that filter the page, and a reset tile that appears while a slicer is on. Scan date, Machine, Framework, Family, Level and Status slicers, synced across pages. Overview adds a pass rate by scan date (Pass out of Pass, Fail and Error) and the requirements not passing; a new Findings page lists the requirements to act on, with a Finding detail button to a new Finding detail page (Overview has Finding detail and Machine detail buttons too): the requirement's evidence on each machine and its state in every scan. Fails only bookmarks and Reset filters buttons. Every state shows a glyph and its name, so colour is never the only cue. The HTML report uses the same status colours: Skipped is now grey, as in the other audit tools, with amber kept for warnings. No scan changes. |
 | 1.1.1 | 2026-12-14 | The HTML report's count tiles are filters. Choose a state tile, such as Fail or Manual, to show only those requirements (the state checkboxes follow); choose it again to show all. The Requirements tile reads Show all whenever a state, family or search filter hides a row, and clears every filter. The report opens with its usual filter (Fail, Error, Accepted deviation and Skipped), so it opens reading Show all. A tile with a count of 0 isn't clickable. No scan changes. The summary that the test and lint scripts end with prints one blank line after the closing RESULT bar, and the next script's first edition header adds none, so test and lint summaries are spaced the same. |
 | 1.1.0 | 2026-12-08 | New framework: SOX IT general controls (`-Framework SOX-ITGC`), 30 controls in the four areas auditors test (access to programs and data, program changes, program development, computer operations). The 15 an endpoint can show evidence for use the existing checks plus audit policy for account and group changes; the other 15 are Manual, and each note names the evidence an auditor asks for. SOX has no control list, so the IDs and titles are the project's own and the catalog is partial. A partial catalog can give its own reason with `PartialNote`, which the console and HTML report show in place of the usual "lists only the requirements an endpoint can show evidence for". The scanner and the roll-up pass `-NoTypeInformation` to `Export-Csv` only on Windows PowerShell 5.1, which needs it; PowerShell 7 ignores it and, from 7.6, warned that it is obsolete. |

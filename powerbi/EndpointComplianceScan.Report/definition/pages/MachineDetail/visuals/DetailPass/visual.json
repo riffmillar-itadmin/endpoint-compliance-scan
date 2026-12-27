@@ -3,7 +3,7 @@
   "name": "DetailPass",
   "position": {
     "x": 970,
-    "y": 84,
+    "y": 104,
     "width": 294,
     "height": 96,
     "z": 5000,
@@ -48,7 +48,7 @@
             "fontFamily": {
               "expr": {
                 "Literal": {
-                  "Value": "'''Segoe UI Variable Display Semibold'', ''Segoe UI Semibold'', wf_segoe-ui_semibold, helvetica, arial, sans-serif'"
+                  "Value": "'''Segoe UI Bold'', wf_segoe-ui_bold, helvetica, arial, sans-serif'"
                 }
               }
             },

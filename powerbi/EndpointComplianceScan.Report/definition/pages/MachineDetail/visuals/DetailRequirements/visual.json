@@ -3,9 +3,9 @@
   "name": "DetailRequirements",
   "position": {
     "x": 16,
-    "y": 192,
+    "y": 212,
     "width": 1248,
-    "height": 512,
+    "height": 500,
     "z": 6000,
     "tabOrder": 6000
   },
