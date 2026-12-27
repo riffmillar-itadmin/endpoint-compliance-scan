@@ -3,7 +3,7 @@
   "name": "DetailFail",
   "position": {
     "x": 16,
-    "y": 84,
+    "y": 104,
     "width": 302,
     "height": 96,
     "z": 2000,
@@ -48,7 +48,7 @@
             "fontFamily": {
               "expr": {
                 "Literal": {
-                  "Value": "'''Segoe UI Variable Display Semibold'', ''Segoe UI Semibold'', wf_segoe-ui_semibold, helvetica, arial, sans-serif'"
+                  "Value": "'''Segoe UI Bold'', wf_segoe-ui_bold, helvetica, arial, sans-serif'"
                 }
               }
             },

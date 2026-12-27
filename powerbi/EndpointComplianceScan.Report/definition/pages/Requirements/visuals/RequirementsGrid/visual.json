@@ -3,9 +3,9 @@
   "name": "RequirementsGrid",
   "position": {
     "x": 452,
-    "y": 84,
+    "y": 104,
     "z": 6000,
-    "height": 620,
+    "height": 608,
     "width": 812,
     "tabOrder": 6000
   },
@@ -148,7 +148,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Requirements by machine: F Fail, E Error, A Accepted, S Skipped, M Manual, P Pass, - (dash) N/A'"
+                  "Value": "'Requirements by machine: Fail (F), Error (E), Skipped (S), Accepted (A), Manual (M), Pass (P), N/A (-)'"
                 }
               }
             }

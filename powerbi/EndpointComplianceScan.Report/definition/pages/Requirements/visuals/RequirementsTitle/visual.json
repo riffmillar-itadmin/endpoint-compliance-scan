@@ -5,7 +5,7 @@
     "x": 16,
     "y": 8,
     "width": 520,
-    "height": 64,
+    "height": 84,
     "z": 1000,
     "tabOrder": 1000
   },
@@ -22,7 +22,8 @@
                     "value": "Requirements",
                     "textStyle": {
                       "fontSize": "20pt",
-                      "fontWeight": "bold"
+                      "fontWeight": "bold",
+                      "color": "#ffffff"
                     }
                   }
                 ]
@@ -32,7 +33,8 @@
                   {
                     "value": "Latest scans. A blank cell: the requirement isn't in that scan.",
                     "textStyle": {
-                      "fontSize": "10pt"
+                      "fontSize": "10pt",
+                      "color": "#c9dce2"
                     }
                   }
                 ]

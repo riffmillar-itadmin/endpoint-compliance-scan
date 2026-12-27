@@ -3,9 +3,9 @@
   "name": "TrendsFleet",
   "position": {
     "x": 16,
-    "y": 396,
+    "y": 416,
     "z": 6000,
-    "height": 308,
+    "height": 296,
     "width": 620,
     "tabOrder": 6000
   },
@@ -90,7 +90,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#cf222e'"
+                      "Value": "'#c41d55'"
                     }
                   }
                 }
@@ -108,7 +108,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#8250df'"
+                      "Value": "'#6535d0'"
                     }
                   }
                 }

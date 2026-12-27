@@ -3,10 +3,10 @@
   "name": "OverviewByArea",
   "position": {
     "x": 648,
-    "y": 224,
+    "y": 228,
     "z": 4100,
     "width": 616,
-    "height": 236,
+    "height": 192,
     "tabOrder": 4100
   },
   "visual": {
@@ -96,7 +96,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#cf222e'"
+                      "Value": "'#c41d55'"
                     }
                   }
                 }
@@ -114,7 +114,7 @@
                 "color": {
                   "expr": {
                     "Literal": {
-                      "Value": "'#8250df'"
+                      "Value": "'#6535d0'"
                     }
                   }
                 }
