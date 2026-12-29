@@ -42,7 +42,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Requirements to act on: Fail, Error'"
+                  "Value": "'Requirements: Fail and Error, or the statuses chosen'"
                 }
               }
             }

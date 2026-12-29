@@ -67,11 +67,12 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Machines failing"
+                  "Property": "Machines with result"
                 }
               },
-              "queryRef": "Records.Machines failing",
-              "nativeQueryRef": "Machines failing"
+              "queryRef": "Records.Machines with result",
+              "nativeQueryRef": "Machines",
+              "displayName": "Machines"
             }
           ]
         }
@@ -86,7 +87,7 @@
                     "Entity": "Records"
                   }
                 },
-                "Property": "Machines failing"
+                "Property": "Machines with result"
               }
             },
             "direction": "Descending"
@@ -137,6 +138,17 @@
             ],
             "metadata": "Status.Label"
           }
+        },
+        {
+          "properties": {
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
         }
       ],
       "columnHeaders": [
@@ -146,6 +158,17 @@
               "expr": {
                 "Literal": {
                   "Value": "11D"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
                 }
               }
             }
@@ -164,6 +187,64 @@
             }
           }
         }
+      ],
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "84D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Status.Label"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "122D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Records.Reference"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "286D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Records.Title"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "78D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Records.Machines with result"
+          }
+        }
       ]
     },
     "visualContainerObjects": {
@@ -173,7 +254,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Requirements that are Fail or Error on the latest scans, with the number of machines. Drill through to Finding detail.'"
+                  "Value": "'Requirements that are Fail or Error on the latest scans, or have the statuses chosen, with the number of machines. Drill through to Finding detail.'"
                 }
               }
             }
@@ -281,18 +362,18 @@
         "isLockedInViewMode": true
       },
       {
-        "name": "NotPassingStates",
+        "name": "StatusList",
         "field": {
-          "Column": {
+          "Measure": {
             "Expression": {
               "SourceRef": {
                 "Entity": "Records"
               }
             },
-            "Property": "State"
+            "Property": "In status list"
           }
         },
-        "type": "Categorical",
+        "type": "Advanced",
         "filter": {
           "Version": 2,
           "From": [
@@ -305,35 +386,23 @@
           "Where": [
             {
               "Condition": {
-                "In": {
-                  "Expressions": [
-                    {
-                      "Column": {
-                        "Expression": {
-                          "SourceRef": {
-                            "Source": "r"
-                          }
-                        },
-                        "Property": "State"
-                      }
+                "Comparison": {
+                  "ComparisonKind": 0,
+                  "Left": {
+                    "Measure": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Source": "r"
+                        }
+                      },
+                      "Property": "In status list"
                     }
-                  ],
-                  "Values": [
-                    [
-                      {
-                        "Literal": {
-                          "Value": "'Fail'"
-                        }
-                      }
-                    ],
-                    [
-                      {
-                        "Literal": {
-                          "Value": "'Error'"
-                        }
-                      }
-                    ]
-                  ]
+                  },
+                  "Right": {
+                    "Literal": {
+                      "Value": "1L"
+                    }
+                  }
                 }
               }
             }

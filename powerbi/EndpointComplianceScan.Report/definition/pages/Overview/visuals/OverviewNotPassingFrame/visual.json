@@ -135,7 +135,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Select a requirement, then Finding detail \u203a'"
+                  "Value": "'Fail and Error, or the statuses chosen'"
                 }
               }
             }

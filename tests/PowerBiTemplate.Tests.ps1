@@ -641,8 +641,122 @@ Describe 'Power BI design' {
         $trend.visual.objects.lineStyles[0].properties.strokeWidth.expr.Literal.Value | Should -Be '3L'
         foreach ($name in 'OverviewByArea', 'OverviewHosts', 'OverviewNotPassing') {
             $v = @($overview | Where-Object name -eq $name)[0]
-            @($v.filterConfig.filters.field.Column.Property) | Should -Contain 'IsLatest' -Because $name
+            @($v.filterConfig.filters.field | Where-Object { $_.PSObject.Properties['Column'] } | ForEach-Object { $_.Column.Property }) | Should -Contain 'IsLatest' -Because $name
         }
+    }
+
+    It 'counts only the latest scan of each machine in the status tiles (regression: a machine scanned six times counted six times)' {
+        $fact = [IO.File]::ReadAllText((Join-Path $Model 'tables/Records.tmdl'))
+        $latest = [regex]::Escape('KEEPFILTERS(Scans[IsLatest] = TRUE())')
+        $count = [regex]::Match($fact, "(?m)^\s*measure 'Result count' = (.+)$").Groups[1].Value
+        $share = [regex]::Match($fact, "(?m)^\s*measure '% of checks' = (.+)$").Groups[1].Value
+        [regex]::Matches($count, $latest).Count | Should -Be 1
+        # Both halves of the share, or it divides the latest scan by every scan.
+        [regex]::Matches($share, $latest).Count | Should -Be 2
+        $fact | Should -Match "(?m)^\s*measure 'Tile value' = FORMAT\(\[Result count\].*\[% of checks\]"
+    }
+
+    It 'shows something for every status chosen (regression: the Pass and Manual tiles emptied the lists and charts)' {
+        $fact = [IO.File]::ReadAllText((Join-Path $Model 'tables/Records.tmdl'))
+        # The whole table: with one column, a visual that groups by status sees its own row as the choice.
+        $chosen = "VAR chosen = COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status'))"
+        foreach ($page in @{ Overview = 'OverviewNotPassing'; Findings = 'FindingsTable' }.GetEnumerator()) {
+            $v = @($DesignVisuals | Where-Object { $_.Doc.name -eq $page.Value })[0].Doc
+            $fields = @($v.filterConfig.filters | ForEach-Object { $_.field })
+            @($fields | Where-Object { $_.PSObject.Properties['Column'] } | ForEach-Object { $_.Column.Property }) | Should -Not -Contain 'State' -Because $page.Value
+            @($fields | Where-Object { $_.PSObject.Properties['Measure'] } | ForEach-Object { $_.Measure.Property }) | Should -Contain 'In status list' -Because $page.Value
+        }
+        $chart = @($DesignVisuals | Where-Object { $_.Doc.name -eq 'OverviewByArea' })[0].Doc
+        $series = @($chart.visual.query.queryState.Y.projections.field.Measure.Property)
+        $series.Count | Should -Be $StatusRows.Count
+        foreach ($row in $StatusRows) {
+            $label = if ($row.Status -eq 'NotApplicable') { 'N/A' } else { $row.Status }
+            @($series | Where-Object { $_ -in "$label checks", "$label checks if chosen" }).Count | Should -Be 1 -Because $label
+        }
+        foreach ($name in @($series | Where-Object { $_ -like '*if chosen' }) + 'Checks to chart', 'In status list') {
+            $body = [regex]::Match($fact, "(?s)measure '$([regex]::Escape($name))' =(.*?)lineageTag").Groups[1].Value
+            $body.Contains($chosen) | Should -BeTrue -Because $name
+        }
+        foreach ($name in 'FindingsDonut', 'FindingsDonutTotal') {
+            $v = @($DesignVisuals | Where-Object { $_.Doc.name -eq $name })[0].Doc
+            $role = if ($name -eq 'FindingsDonut') { 'Y' } else { 'Data' }
+            $v.visual.query.queryState.$role.projections[0].field.Measure.Property | Should -Be 'Checks to chart' -Because $name
+        }
+        # The count beside each requirement covers the status chosen, not only Fail and Error.
+        $list = @($DesignVisuals | Where-Object { $_.Doc.name -eq 'OverviewNotPassing' })[0].Doc
+        $columns = @($list.visual.query.queryState.Values.projections.queryRef)
+        $columns | Should -Contain 'Records.Machines with result'
+        $columns | Should -Not -Contain 'Records.Machines failing'
+    }
+
+    It 'filters nothing when a pass rate point is clicked (regression: the click filtered the page and Reset filters did not clear it)' {
+        $page = Read-JsonFile (Join-Path $Report 'pages/Overview/page.json')
+        $off = @($page.visualInteractions | Where-Object { $_.source -eq 'OverviewPassRate' -and $_.type -eq 'NoFilter' } | ForEach-Object target)
+        $data = @($DesignVisuals | Where-Object { $_.Page -eq 'Overview' -and $_.Doc.name -ne 'OverviewPassRate' -and $_.Doc.visual.PSObject.Properties['query'] } | ForEach-Object { $_.Doc.name })
+        $data.Count | Should -BeGreaterThan 5
+        foreach ($name in $data) { $off | Should -Contain $name }
+        foreach ($i in $page.visualInteractions) { @($DesignVisuals | Where-Object { $_.Page -eq 'Overview' }).Doc.name | Should -Contain $i.target }
+    }
+
+    It 'keeps the whole pass rate trend when a row or bar is clicked (regression: the latest-scan filter of the visual clicked came along and left one or two dates)' {
+        $page = Read-JsonFile (Join-Path $Report 'pages/Overview/page.json')
+        $off = @($page.visualInteractions | Where-Object { $_.target -eq 'OverviewPassRate' -and $_.type -eq 'NoFilter' } | ForEach-Object source)
+        $latest = @($DesignVisuals | Where-Object { $_.Page -eq 'Overview' -and $_.Doc.PSObject.Properties['filterConfig'] } | ForEach-Object Doc |
+                Where-Object { @($_.filterConfig.filters.name) -like '*Latest' } | ForEach-Object name)
+        $latest.Count | Should -Be 3
+        foreach ($name in $latest) { $off | Should -Contain $name }
+        # The slicers still narrow it.
+        foreach ($name in 'OverviewHostSlicer', 'OverviewGroupSlicer', 'OverviewDateSlicer') { $off | Should -Not -Contain $name }
+    }
+
+    It 'opens Finding detail on every scan (regression: the latest-scan filter of the table it opened from came along, so the history showed one scan)' {
+        $detail = Read-JsonFile (Join-Path $Report 'pages/FindingDetail/page.json')
+        $detail.pageBinding.acceptsFilterContext | Should -Be 'None'
+        $history = @($DesignVisuals | Where-Object { $_.Doc.name -eq 'DetailHistory' })[0].Doc
+        $history.PSObject.Properties['filterConfig'] | Should -BeNullOrEmpty
+    }
+
+    It 'shows the evidence of the scan chosen in the history on Finding detail (regression: choosing an older scan emptied the evidence and the facts)' {
+        $fact = [IO.File]::ReadAllText((Join-Path $Model 'tables/Records.tmdl'))
+        $evidence = @($DesignVisuals | Where-Object { $_.Page -eq 'FindingDetail' -and $_.Doc.name -eq 'DetailEvidence' })[0].Doc
+        # A fixed latest-scan filter would leave nothing once an older scan is chosen.
+        @($evidence.filterConfig.filters).Count | Should -Be 1
+        $evidence.filterConfig.filters[0].field.Measure.Property | Should -Be 'In evidence'
+        $body = [regex]::Match($fact, "(?s)measure 'In evidence' =(.*?)lineageTag").Groups[1].Value
+        $body | Should -Match 'chosen = ISFILTERED\(Scans\[CollectedUtc\]\)'
+        $body | Should -Match 'KEEPFILTERS\(Scans\[IsLatest\] = TRUE\(\)\)'
+        # The measure tells a choice by this column: the history has it, and the evidence doesn't.
+        $history = @($DesignVisuals | Where-Object { $_.Page -eq 'FindingDetail' -and $_.Doc.name -eq 'DetailHistory' })[0].Doc
+        $history.visual.query.queryState.Values.projections.queryRef | Should -Contain 'Scans.CollectedUtc'
+        $evidence.visual.query.queryState.Values.projections.queryRef | Should -Not -Contain 'Scans.CollectedUtc'
+        $page = Read-JsonFile (Join-Path $Report 'pages/FindingDetail/page.json')
+        $off = @($page.visualInteractions | Where-Object type -eq 'NoFilter' | ForEach-Object { "$($_.source) > $($_.target)" } | Sort-Object)
+        $off | Should -Be @('DetailEvidence > DetailFacts', 'DetailEvidence > DetailHistory', 'DetailHistory > DetailFacts')
+    }
+
+    It 'fits the columns of every table in its card (regression: tables scrolled sideways)' {
+        $tables = @($DesignVisuals | ForEach-Object Doc | Where-Object { $_.visual.visualType -eq 'tableEx' })
+        $tables.Count | Should -BeGreaterThan 5
+        foreach ($t in $tables) {
+            $columns = @($t.visual.query.queryState.Values.projections.queryRef)
+            $set = @($t.visual.objects.columnWidth)
+            @($set.selector.metadata | Sort-Object) | Should -Be @($columns | Sort-Object) -Because $t.name
+            $sum = 0
+            foreach ($w in $set) { $sum += [double]($w.properties.value.expr.Literal.Value -replace 'D$') }
+            # 32 px of padding, and 12 for the vertical scroll bar.
+            $sum | Should -BeLessOrEqual ($t.position.width - 44) -Because $t.name
+            foreach ($part in 'values', 'columnHeaders') {
+                @($t.visual.objects.$part | Where-Object { $_.properties.PSObject.Properties['wordWrap'] -and $_.properties.wordWrap.expr.Literal.Value -eq 'true' }).Count | Should -Be 1 -Because "$($t.name) $part"
+            }
+        }
+    }
+
+    It 'keeps the counts on the family bars at 4.5:1 or more (regression: dark counts on dark bars)' {
+        $chart = @($DesignVisuals | Where-Object { $_.Doc.name -eq 'OverviewByArea' })[0].Doc
+        $text = $chart.visual.objects.labels[0].properties.color.solid.color.expr.Literal.Value.Trim("'")
+        $fills = @($chart.visual.objects.dataPoint)
+        $fills.Count | Should -Be $StatusRows.Count
+        foreach ($f in $fills) { Get-ContrastRatio $text $f.properties.fill.solid.color.expr.Literal.Value.Trim("'") | Should -BeGreaterOrEqual 4.5 -Because $f.selector.metadata }
     }
 
     It 'colours status series with the shared colours (regression: ThemeDataColor reaches only the first eight theme colours, so Fail showed orange)' {

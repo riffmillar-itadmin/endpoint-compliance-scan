@@ -24,7 +24,8 @@
           }
         }
       }
-    ]
+    ],
+    "acceptsFilterContext": "None"
   },
   "filterConfig": {
     "filters": [
@@ -45,5 +46,22 @@
       }
     ]
   },
-  "visibility": "HiddenInViewMode"
+  "visibility": "HiddenInViewMode",
+  "visualInteractions": [
+    {
+      "source": "DetailHistory",
+      "target": "DetailFacts",
+      "type": "NoFilter"
+    },
+    {
+      "source": "DetailEvidence",
+      "target": "DetailFacts",
+      "type": "NoFilter"
+    },
+    {
+      "source": "DetailEvidence",
+      "target": "DetailHistory",
+      "type": "NoFilter"
+    }
+  ]
 }

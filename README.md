@@ -401,16 +401,22 @@ Framework slicer.
   a button; a click is enough in the service). Slicers for scan date, machine,
   framework, family, level and state sit under the title band and carry over to
   Findings. Below: the pass rate by scan date (Pass out of Pass, Fail and
-  Error, across every scan, not only the latest), open requirements by family,
-  a table of every machine with its age, level, Fail and Error counts and flags
+  Error, across every scan, not only the latest), Fail and Error by family, a
+  table of every machine with its age, level, Fail and Error counts and flags
   (Stale, Not elevated, Platform warning), and the requirements not passing.
+  Choose another state, such as Manual, and the family chart and the
+  requirements list show that state instead. The pass rate always shows the
+  whole trend: clicking a row, a bar or a point doesn't change it, but the
+  slicers do, so pick a machine there to see its own trend.
   **Fails only** sets the State slicer and tiles to Fail; **Reset filters**
   clears the slicers.
 - **Findings.** The same slicers and tiles, failing requirements by family, and
-  every requirement to act on (Fail or Error) on the latest scans, by machine.
+  every requirement to act on (Fail or Error) on the latest scans, by machine;
+  or, once you choose states, the requirements in those states.
   Select a row and choose **Finding detail ›** for its Finding detail: the
   requirement's evidence, findings and notes on each machine's latest scan, and
-  its state in every scan.
+  its state in every scan. Select a scan there to see that scan's evidence, and
+  select it again to go back to the latest.
 - **Trends.** Fail and Error for each scan in the trend window, a line per
   machine, and a week-by-week line for all machines that counts each machine by
   its latest scan at the end of the week. A machine's line breaks where its
@@ -780,6 +786,7 @@ and I decide what ships.
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 1.3.3 | 2026-12-28 | Power BI template fixes. The status tiles count each machine's latest scan; they counted every scan in the folder, so a machine scanned six times counted six times. Choosing any status now fills the lists and charts on Overview and Findings, which showed only Fail and Error and went empty for the rest. Clicking a point on the pass rate no longer filters the page, and clicking a row or bar no longer cuts the pass rate down to the latest scans; the slicers still narrow it. Finding detail's history shows every scan, not only the latest, and choosing a scan there shows its evidence. Table columns fit their cards and wrap instead of scrolling sideways, and Overview's Machines table names each framework by its short ID, such as `CMMC`, and gives the date of the scan without the time. The counts on the family bars are white, at least 4.5:1 on every status colour. README: a new Overview screenshot. No scan changes. |
 | 1.3.2 | 2026-12-28 | README: the HTML report and roll-up screenshots are made again from the WESTMARK sample, so they show the status colours shared with the Power BI template and the report's filter tiles, with the Requirements tile reading Show all. No scan changes. |
 | 1.3.1 | 2026-12-27 | The Release carries the dark template, `EndpointComplianceScan-Dark.pbit`, beside the light one. No scan changes. |
 | 1.3.0 | 2026-12-27 | The Power BI template has a new look, shared by the audit tools. Every page opens with a navy title band: the title in white over a short line saying what the page reads, the page tabs and the Fails only and Reset filters buttons as pills, and on Overview and Findings the status tiles, each filled with its own bright colour. The slicers sit under the band. Cards have rounded corners, a thin border and a tinted title strip, and big numbers are bold. The status colours change with it (Fail crimson, Error violet, Pass green, Accepted olive, Manual blue, Skipped and N/A slate), still at least 4.5:1 on cards and rows in both themes, and the HTML report uses the same ones. No scan changes. |
