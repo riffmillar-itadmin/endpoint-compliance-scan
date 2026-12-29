@@ -64,6 +64,81 @@
               "queryRef": "Records.Error checks",
               "nativeQueryRef": "Error checks",
               "displayName": "! Error"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Records"
+                    }
+                  },
+                  "Property": "Pass checks if chosen"
+                }
+              },
+              "queryRef": "Records.Pass checks if chosen",
+              "nativeQueryRef": "\u2713 Pass",
+              "displayName": "\u2713 Pass"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Records"
+                    }
+                  },
+                  "Property": "Skipped checks if chosen"
+                }
+              },
+              "queryRef": "Records.Skipped checks if chosen",
+              "nativeQueryRef": "\u25cb Skipped",
+              "displayName": "\u25cb Skipped"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Records"
+                    }
+                  },
+                  "Property": "Accepted checks if chosen"
+                }
+              },
+              "queryRef": "Records.Accepted checks if chosen",
+              "nativeQueryRef": "\u25c7 Accepted",
+              "displayName": "\u25c7 Accepted"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Records"
+                    }
+                  },
+                  "Property": "Manual checks if chosen"
+                }
+              },
+              "queryRef": "Records.Manual checks if chosen",
+              "nativeQueryRef": "\u270e Manual",
+              "displayName": "\u270e Manual"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Records"
+                    }
+                  },
+                  "Property": "N/A checks if chosen"
+                }
+              },
+              "queryRef": "Records.N/A checks if chosen",
+              "nativeQueryRef": "\u2013 N/A",
+              "displayName": "\u2013 N/A"
             }
           ]
         }
@@ -124,6 +199,96 @@
           "selector": {
             "metadata": "Records.Error checks"
           }
+        },
+        {
+          "properties": {
+            "fill": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#08745a'"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Records.Pass checks if chosen"
+          }
+        },
+        {
+          "properties": {
+            "fill": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#56657a'"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Records.Skipped checks if chosen"
+          }
+        },
+        {
+          "properties": {
+            "fill": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#3f5e00'"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Records.Accepted checks if chosen"
+          }
+        },
+        {
+          "properties": {
+            "fill": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#1d5bdb'"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Records.Manual checks if chosen"
+          }
+        },
+        {
+          "properties": {
+            "fill": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#56657a'"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Records.N/A checks if chosen"
+          }
         }
       ],
       "labels": [
@@ -133,6 +298,24 @@
               "expr": {
                 "Literal": {
                   "Value": "true"
+                }
+              }
+            },
+            "color": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Literal": {
+                      "Value": "'#ffffff'"
+                    }
+                  }
+                }
+              }
+            },
+            "labelPosition": {
+              "expr": {
+                "Literal": {
+                  "Value": "'InsideCenter'"
                 }
               }
             }
@@ -155,6 +338,13 @@
       "valueAxis": [
         {
           "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
             "showAxisTitle": {
               "expr": {
                 "Literal": {
@@ -180,7 +370,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Open requirements by family'"
+                  "Value": "'Requirements by family'"
                 }
               }
             }
@@ -193,7 +383,27 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Stacked bars: Fail, Error results for each family, latest only.'"
+                  "Value": "'Stacked bars: Fail and Error results for each family, or the statuses chosen, latest only.'"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "subTitle": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Fail and Error, or the statuses chosen'"
                 }
               }
             }

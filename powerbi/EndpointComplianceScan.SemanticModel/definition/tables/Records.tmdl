@@ -11,13 +11,76 @@ table Records
 		formatString: 0
 		lineageTag: a6c60639-9306-5fd7-9376-8fd850e0d1d4
 
-	/// Results in context; 0 rather than blank, so every status tile shows.
-	measure 'Result count' = COUNTROWS(Records) + 0
+	/// Scans in context with the requirement and status; blank for none, so a table lists only what occurs.
+	measure 'Machines with result' = DISTINCTCOUNT(Records[ScanKey])
+		formatString: 0
+		lineageTag: 2d76379e-2e06-5bc8-946a-9778b203710f
+
+	/// Pass results once a status is chosen; blank until then, so the chart opens on what to act on.
+	measure 'Pass checks if chosen' =
+			VAR chosen = COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status'))
+			RETURN IF(chosen, CALCULATE(COUNTROWS(Records), KEEPFILTERS(Records[State] IN { "Pass" })))
+		formatString: 0
+		lineageTag: 7b62874a-5283-5c1d-b2fd-fbd5dedad1e9
+
+	/// Skipped results once a status is chosen; blank until then, so the chart opens on what to act on.
+	measure 'Skipped checks if chosen' =
+			VAR chosen = COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status'))
+			RETURN IF(chosen, CALCULATE(COUNTROWS(Records), KEEPFILTERS(Records[State] IN { "Skipped" })))
+		formatString: 0
+		lineageTag: 1c056180-e821-52b2-b612-1de855c13800
+
+	/// Accepted results once a status is chosen; blank until then, so the chart opens on what to act on.
+	measure 'Accepted checks if chosen' =
+			VAR chosen = COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status'))
+			RETURN IF(chosen, CALCULATE(COUNTROWS(Records), KEEPFILTERS(Records[State] IN { "Accepted" })))
+		formatString: 0
+		lineageTag: 3668dcf4-3b9c-5a0d-8346-a241ccfcaee9
+
+	/// Manual results once a status is chosen; blank until then, so the chart opens on what to act on.
+	measure 'Manual checks if chosen' =
+			VAR chosen = COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status'))
+			RETURN IF(chosen, CALCULATE(COUNTROWS(Records), KEEPFILTERS(Records[State] IN { "Manual" })))
+		formatString: 0
+		lineageTag: 9863f334-ab42-5afd-8b9c-0dd2ff213f80
+
+	/// N/A results once a status is chosen; blank until then, so the chart opens on what to act on.
+	measure 'N/A checks if chosen' =
+			VAR chosen = COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status'))
+			RETURN IF(chosen, CALCULATE(COUNTROWS(Records), KEEPFILTERS(Records[State] IN { "NotApplicable" })))
+		formatString: 0
+		lineageTag: 3fbc5746-6950-599f-84ae-47024d7614c9
+
+	/// Fail results, or those with the statuses chosen.
+	measure 'Checks to chart' =
+			VAR chosen = COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status'))
+			RETURN IF(chosen, COUNTROWS(Records), CALCULATE(COUNTROWS(Records), KEEPFILTERS(Records[State] IN { "Fail" }))) + 0
+		formatString: 0
+		lineageTag: 630b6592-89ea-591f-bdca-30c7131eabf1
+
+	/// 1 for Fail and Error, or for the statuses chosen. A visual filter, never a column.
+	measure 'In status list' =
+			VAR chosen = COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status'))
+			VAR toShow = IF(chosen, COUNTROWS(Records), CALCULATE(COUNTROWS(Records), KEEPFILTERS(Records[State] IN { "Fail", "Error" })))
+			RETURN IF(toShow > 0, 1)
+		isHidden
+		lineageTag: c200e342-8169-502b-937b-e1cf3a2a5832
+
+	/// 1 for each machine's latest scan, or for the scan chosen in the history on Finding detail. A visual filter, never a column.
+	measure 'In evidence' =
+			VAR chosen = ISFILTERED(Scans[CollectedUtc])
+			VAR toShow = IF(chosen, COUNTROWS(Records), CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE())))
+			RETURN IF(toShow > 0, 1)
+		isHidden
+		lineageTag: c47f36f6-d077-5d93-9d54-438b63c6c965
+
+	/// Results on each machine's latest scan; 0 rather than blank, so every status tile shows.
+	measure 'Result count' = CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE())) + 0
 		formatString: 0
 		lineageTag: c0f952ec-f263-5b6a-b6fa-08cc45e54e3b
 
-	/// Share of the results in context that have this status.
-	measure '% of checks' = DIVIDE(COUNTROWS(Records), CALCULATE(COUNTROWS(Records), ALL('Status')))
+	/// Share of the results on each machine's latest scan that have this status.
+	measure '% of checks' = DIVIDE(CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE())), CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE()), ALL('Status')))
 		formatString: 0%
 		lineageTag: c371eb79-fa30-58aa-b9f3-4573a2abb58d
 

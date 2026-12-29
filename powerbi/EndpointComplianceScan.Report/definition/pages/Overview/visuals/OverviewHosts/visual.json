@@ -38,10 +38,10 @@
                       "Entity": "Scans"
                     }
                   },
-                  "Property": "FrameworkName"
+                  "Property": "Framework"
                 }
               },
-              "queryRef": "Scans.FrameworkName",
+              "queryRef": "Scans.Framework",
               "nativeQueryRef": "Framework",
               "displayName": "Framework"
             },
@@ -53,12 +53,12 @@
                       "Entity": "Scans"
                     }
                   },
-                  "Property": "CollectedUtc"
+                  "Property": "ScanDate"
                 }
               },
-              "queryRef": "Scans.CollectedUtc",
-              "nativeQueryRef": "Collected (UTC)",
-              "displayName": "Collected (UTC)"
+              "queryRef": "Scans.ScanDate",
+              "nativeQueryRef": "Scanned",
+              "displayName": "Scanned"
             },
             {
               "field": {
@@ -167,6 +167,17 @@
               }
             }
           }
+        },
+        {
+          "properties": {
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
         }
       ],
       "columnHeaders": [
@@ -176,6 +187,17 @@
               "expr": {
                 "Literal": {
                   "Value": "11D"
+                }
+              }
+            }
+          }
+        },
+        {
+          "properties": {
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
                 }
               }
             }
@@ -240,6 +262,120 @@
           },
           "selector": {
             "metadata": "Scans.Error"
+          }
+        }
+      ],
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "134D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Scans.ComputerName"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "92D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Scans.Framework"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "84D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Scans.ScanDate"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "54D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Scans.AgeDays"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "46D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Scans.Level"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "50D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Scans.Fail"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "52D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Scans.Error"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "62D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Scans.Flags"
           }
         }
       ]

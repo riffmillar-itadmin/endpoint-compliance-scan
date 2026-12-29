@@ -189,6 +189,17 @@
               }
             }
           }
+        },
+        {
+          "properties": {
+            "wordWrap": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            }
+          }
         }
       ],
       "total": [
@@ -201,6 +212,92 @@
                 }
               }
             }
+          }
+        }
+      ],
+      "columnWidth": [
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "134D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Scans.ComputerName"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "84D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Status.Label"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "190D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Records.Checks"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "300D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Records.Findings"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "320D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Records.Evidence"
+          }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "176D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Records.Note"
           }
         }
       ]
@@ -219,7 +316,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Evidence, latest scan of each machine'"
+                  "Value": "'Evidence: each machine''s latest scan, or the scan chosen below'"
                 }
               }
             }
@@ -232,7 +329,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Table of the evidence for this requirement on each machine''s latest scan.'"
+                  "Value": "'Table of the requirement''s evidence on each machine''s latest scan, or on the scan chosen in the table below.'"
                 }
               }
             }
@@ -245,52 +342,47 @@
   "filterConfig": {
     "filters": [
       {
-        "name": "EvidenceLatest",
+        "name": "EvidenceScan",
         "field": {
-          "Column": {
+          "Measure": {
             "Expression": {
               "SourceRef": {
-                "Entity": "Scans"
+                "Entity": "Records"
               }
             },
-            "Property": "IsLatest"
+            "Property": "In evidence"
           }
         },
-        "type": "Categorical",
+        "type": "Advanced",
         "filter": {
           "Version": 2,
           "From": [
             {
-              "Name": "s",
-              "Entity": "Scans",
+              "Name": "r",
+              "Entity": "Records",
               "Type": 0
             }
           ],
           "Where": [
             {
               "Condition": {
-                "In": {
-                  "Expressions": [
-                    {
-                      "Column": {
-                        "Expression": {
-                          "SourceRef": {
-                            "Source": "s"
-                          }
-                        },
-                        "Property": "IsLatest"
-                      }
-                    }
-                  ],
-                  "Values": [
-                    [
-                      {
-                        "Literal": {
-                          "Value": "true"
+                "Comparison": {
+                  "ComparisonKind": 0,
+                  "Left": {
+                    "Measure": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Source": "r"
                         }
-                      }
-                    ]
-                  ]
+                      },
+                      "Property": "In evidence"
+                    }
+                  },
+                  "Right": {
+                    "Literal": {
+                      "Value": "1L"
+                    }
+                  }
                 }
               }
             }
