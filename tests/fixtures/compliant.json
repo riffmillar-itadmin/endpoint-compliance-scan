@@ -1,5 +1,5 @@
 {
-  "SchemaVersion": 6,
+  "SchemaVersion": 7,
   "Meta": {
     "Tool": "endpoint-compliance-scan",
     "Version": "0.3.0",
@@ -452,33 +452,41 @@
       "WESTMARK-PC01\\tech01",
       "WESTMARK\\Domain Admins"
     ],
+    "AdministratorsComplete": true,
     "Groups": {
       "Backup Operators": {
         "Found": true,
+        "Complete": true,
         "Members": []
       },
       "Cryptographic Operators": {
         "Found": true,
+        "Complete": true,
         "Members": []
       },
       "Hyper-V Administrators": {
         "Found": true,
+        "Complete": true,
         "Members": []
       },
       "Network Configuration Operators": {
         "Found": true,
+        "Complete": true,
         "Members": []
       },
       "Power Users": {
         "Found": true,
+        "Complete": true,
         "Members": []
       },
       "Remote Desktop Users": {
         "Found": true,
+        "Complete": true,
         "Members": []
       },
       "Replicator": {
         "Found": true,
+        "Complete": true,
         "Members": []
       }
     }
