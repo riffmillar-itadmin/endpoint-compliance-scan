@@ -2,10 +2,10 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
   "name": "FindingsHostSlicer",
   "position": {
-    "x": 316,
+    "x": 228,
     "y": 168,
     "z": 2100,
-    "width": 212,
+    "width": 184,
     "height": 52,
     "tabOrder": 2100
   },
@@ -89,11 +89,6 @@
           }
         }
       ]
-    },
-    "syncGroup": {
-      "groupName": "audit-host",
-      "fieldChanges": true,
-      "filterChanges": true
     }
   }
 }

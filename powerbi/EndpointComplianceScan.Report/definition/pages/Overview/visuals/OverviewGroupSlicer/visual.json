@@ -2,10 +2,10 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
   "name": "OverviewGroupSlicer",
   "position": {
-    "x": 540,
+    "x": 424,
     "y": 168,
     "z": 2200,
-    "width": 212,
+    "width": 208,
     "height": 52,
     "tabOrder": 2200
   },
@@ -89,11 +89,6 @@
           }
         }
       ]
-    },
-    "syncGroup": {
-      "groupName": "audit-group",
-      "fieldChanges": true,
-      "filterChanges": true
     }
   }
 }

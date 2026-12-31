@@ -399,19 +399,21 @@ Framework slicer.
   share of requirements in each state; choose one to filter the page, and the
   reset tile beside them clears every slicer (in Power BI Desktop, Ctrl+click
   a button; a click is enough in the service). Slicers for scan date, machine,
-  framework, family, level and state sit under the title band and carry over to
-  Findings. Below: the pass rate by scan date (Pass out of Pass, Fail and
+  framework, family, level and state sit under the title band; the Family
+  slicer names each code, such as `AC - Access Control`. Each page keeps
+  its own choices. Below: the pass rate by scan date (Pass out of Pass, Fail and
   Error, across every scan, not only the latest), Fail and Error by family, a
   table of every machine with its age, level, Fail and Error counts and flags
   (Stale, Not elevated, Platform warning), and the requirements not passing.
   Choose another state, such as Manual, and the family chart and the
   requirements list show that state instead. The pass rate always shows the
   whole trend: clicking a row, a bar or a point doesn't change it, but the
-  slicers do, so pick a machine there to see its own trend.
+  slicers do, so pick a machine there to see its own trend. A bar in the family
+  chart filters nothing; use the Family slicer, which Reset filters clears.
   **Fails only** sets the State slicer and tiles to Fail; **Reset filters**
   clears the slicers.
-- **Findings.** The same slicers and tiles, failing requirements by family, and
-  every requirement to act on (Fail or Error) on the latest scans, by machine;
+- **Findings.** Its own slicers and tiles, like Overview's; failing requirements by
+  family; and every requirement to act on (Fail or Error) on the latest scans, by machine;
   or, once you choose states, the requirements in those states.
   Select a row and choose **Finding detail ›** for its Finding detail: the
   requirement's evidence, findings and notes on each machine's latest scan, and
@@ -424,10 +426,16 @@ Framework slicer.
   that, and the Scans table marks each scan's comparability.
 - **Requirements.** The latest scans as a grid of requirements by machine (F
   Fail, E Error, A Accepted, S Skipped, M Manual, P Pass, and a dash for N/A), with the most
-  failing requirements beside it. Family and State slicers narrow it.
+  failing requirements beside it. Family and State slicers narrow both; choose a
+  state, such as Manual, and the list shows the requirements in that state.
 - **Machine detail.** Select a machine in Overview's Machines table and choose
   **Machine detail ›**. It names the machine and lists the machine's requirements with findings, evidence and
   notes.
+
+An empty table or chart says why: no reports loaded, nothing that matches the
+filters, nothing to judge, or no Fail or Error. When it says there are none and
+some machines were scanned without elevation, it gives their number, because
+those scans skip checks.
 
 ![Power BI template: the Overview page for four sample machines](docs/images/powerbi-overview.png)
 
@@ -786,6 +794,7 @@ and I decide what ships.
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 1.3.4 | 2026-12-30 | Power BI template fixes. A status tile keeps its colour and dark text while it is chosen, pointed at or pressed; it took the theme's colours, which were hard to read in the dark theme. An empty table or chart says why it's empty: no reports loaded, nothing that matches the filters, nothing to judge, or no Fail or Error, with the number of machines scanned without elevation. A scan where nothing passed shows as 0% on the pass rate instead of being left out, and points at 0 on every line chart show whole. Clicking a row on Overview or Findings filters the family charts instead of dimming them, and clicking a family bar on Overview no longer filters the page, since Reset filters couldn't clear it. The slicers and status tiles on Overview and Findings are no longer linked, so a choice on one page leaves the other alone. The list on Requirements follows the State slicer; it listed only Fail and Error, and went empty without a message for most other states. The Family slicers name each code, such as AC - Access Control. The flags in Overview's Machines table no longer break in the middle of a word. A refresh no longer reads the reports again for every week on Trends, and a report file with no records adds no (Blank) entry to the slicers; when no file has records, the refresh says so. No scan changes. |
 | 1.3.3 | 2026-12-28 | Power BI template fixes. The status tiles count each machine's latest scan; they counted every scan in the folder, so a machine scanned six times counted six times. Choosing any status now fills the lists and charts on Overview and Findings, which showed only Fail and Error and went empty for the rest. Clicking a point on the pass rate no longer filters the page, and clicking a row or bar no longer cuts the pass rate down to the latest scans; the slicers still narrow it. Finding detail's history shows every scan, not only the latest, and choosing a scan there shows its evidence. Table columns fit their cards and wrap instead of scrolling sideways, and Overview's Machines table names each framework by its short ID, such as `CMMC`, and gives the date of the scan without the time. The counts on the family bars are white, at least 4.5:1 on every status colour. README: a new Overview screenshot. No scan changes. |
 | 1.3.2 | 2026-12-28 | README: the HTML report and roll-up screenshots are made again from the WESTMARK sample, so they show the status colours shared with the Power BI template and the report's filter tiles, with the Requirements tile reading Show all. No scan changes. |
 | 1.3.1 | 2026-12-27 | The Release carries the dark template, `EndpointComplianceScan-Dark.pbit`, beside the light one. No scan changes. |

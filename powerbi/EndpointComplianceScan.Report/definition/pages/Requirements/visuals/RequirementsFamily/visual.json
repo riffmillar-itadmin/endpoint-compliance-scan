@@ -6,7 +6,7 @@
     "y": 8,
     "z": 3000,
     "height": 64,
-    "width": 230,
+    "width": 330,
     "tabOrder": 3000
   },
   "visual": {
@@ -23,11 +23,11 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Family"
+                  "Property": "FamilyLabel"
                 }
               },
-              "queryRef": "Records.Family",
-              "nativeQueryRef": "Family",
+              "queryRef": "Records.FamilyLabel",
+              "nativeQueryRef": "FamilyLabel",
               "active": true,
               "displayName": "Family"
             }

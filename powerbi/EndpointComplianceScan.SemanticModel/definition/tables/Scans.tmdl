@@ -306,7 +306,8 @@ table Scans
 		source =
 				let
 				    Now = DateTimeZone.RemoveZone(DateTimeZone.UtcNow()),
-				    Grouped = Table.Group(Records,
+				    // Buffered, so the steps below don't read the reports again.
+				    Grouped = Table.Buffer(Table.Group(Records,
 				        {"ScanKey", "ScanId", "ComputerName", "CollectedUtc", "OSCaption", "OSVersion", "Framework", "FrameworkName", "FrameworkLevel", "ToolVersion", "IsElevated", "PlatformWarning", "CatalogComplete"},
 				        {
 				            {"Requirements", each Table.RowCount(_), Int64.Type},
@@ -318,13 +319,13 @@ table Scans
 				            {"Pass", each List.Count(List.Select([State], (x) => x = "Pass")), Int64.Type},
 				            {"NotApplicable", each List.Count(List.Select([State], (x) => x = "NotApplicable")), Int64.Type},
 				            {"RequirementSet", each Text.Combine(List.Sort(List.Transform([Requirement], Text.From)), ";"), type text}
-				        }),
+				        })),
 				    // Within each machine and framework, oldest first: is this scan comparable
 				    // with the one before it (same level, same requirements), and which run of
 				    // comparable scans does it belong to. Counts don't compare across a break.
 				    Annotate = (t as table) as list =>
 				        let
-				            Rows = Table.ToRecords(Table.Sort(t, {{"CollectedUtc", Order.Ascending}})),
+				            Rows = List.Buffer(Table.ToRecords(Table.Sort(t, {{"CollectedUtc", Order.Ascending}}))),
 				            Last = List.Count(Rows) - 1,
 				            Walk = List.Accumulate(List.Positions(Rows), [Out = {}, Segment = 0, Start = null],
 				                (s, i) =>

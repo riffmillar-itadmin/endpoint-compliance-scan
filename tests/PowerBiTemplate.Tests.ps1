@@ -311,6 +311,7 @@ Describe 'Power BI design' {
         $script:DesignVisuals = @(Get-ChildItem -LiteralPath (Join-Path $Report 'pages') -Recurse -Filter 'visual.json' | ForEach-Object {
                 [pscustomobject]@{ Page = $_.Directory.Parent.Parent.Name; Doc = (Read-JsonFile $_.FullName) }
             })
+        $script:DataVisual = 'tableEx', 'pivotTable', 'barChart', 'lineChart', 'donutChart'
         $script:Bookmarks = @(Get-ChildItem -LiteralPath (Join-Path $Report 'bookmarks') -Filter '*.bookmark.json' | ForEach-Object { Read-JsonFile $_.FullName })
 
         function Get-ContrastRatio {
@@ -464,7 +465,8 @@ Describe 'Power BI design' {
         $tiles.Count | Should -Be 2
         foreach ($t in $tiles) {
             $fills = @($t.visual.objects.fillCustom | Where-Object { $_.PSObject.Properties['selector'] })
-            $fills.Count | Should -Be 2 -Because $t.name
+            # At rest, chosen, pointed at and pressed.
+            $fills.Count | Should -Be 4 -Because $t.name
             foreach ($f in $fills) { $f.properties.fillColor.solid.color.expr.Measure.Property | Should -Be 'Tile colour' -Because $t.name }
             @($t.visual.objects.value)[0].properties.fontColor.solid.color.expr.Literal.Value | Should -Be "'#10201a'" -Because $t.name
             @($t.visual.objects.label)[0].properties.fontColor.solid.color.expr.Literal.Value | Should -Be "'#10201a'" -Because $t.name
@@ -569,7 +571,7 @@ Describe 'Power BI design' {
         @($grid.visual.visualContainerObjects.title)[0].properties.text.expr.Literal.Value | Should -Be "'Requirements by machine: Fail (F), Error (E), Skipped (S), Accepted (A), Manual (M), Pass (P), N/A (-)'"
     }
 
-    It 'shows status tiles, a reset tile and synced slicers on <_>' -ForEach @('Overview', 'Findings') {
+    It 'shows status tiles, a reset tile and slicers on <_>' -ForEach @('Overview', 'Findings') {
         $onPage = @($DesignVisuals | Where-Object Page -eq $_ | ForEach-Object Doc)
         $tiles = @($onPage | Where-Object { $_.visual.visualType -eq 'advancedSlicerVisual' })
         $tiles.Count | Should -Be 1
@@ -579,7 +581,7 @@ Describe 'Power BI design' {
         $tiles[0].visual.query.queryState.Label.projections[0].field.Measure.Property | Should -Be 'Tile value'
         # A selected tile keeps a light fill: the fill's show flag sits in its own entry (regression: selected tiles were black).
         @(@($tiles[0].visual.objects.fillCustom) | Where-Object { -not $_.PSObject.Properties['selector'] }).Count | Should -Be 1
-        @(@($tiles[0].visual.objects.fillCustom) | Where-Object { $_.PSObject.Properties['selector'] -and $_.selector.id -eq 'selected' }).Count | Should -Be 1
+        @(@($tiles[0].visual.objects.fillCustom) | Where-Object { $_.PSObject.Properties['selector'] -and $_.selector.id -eq 'selection:selected' }).Count | Should -Be 1
         foreach ($entry in @($tiles[0].visual.objects.accentBar) + @($tiles[0].visual.objects.value)) {
             if ($entry.selector.PSObject.Properties['data']) {
                 $entry.selector.id | Should -Be 'default'
@@ -592,7 +594,66 @@ Describe 'Power BI design' {
         @($reset[0].visual.objects.text)[1].properties.text.expr.Measure.Property | Should -Be 'Reset label'
         $slicers = @($onPage | Where-Object { $_.visual.visualType -eq 'slicer' })
         $slicers.Count | Should -BeGreaterOrEqual 5
-        foreach ($s in $slicers) { $s.visual.syncGroup.groupName | Should -Match '^audit-' -Because $s.name }
+    }
+
+    It 'links no slicer or tile to another page (regression: a choice on Overview narrowed Findings too)' {
+        $all = @($DesignVisuals | ForEach-Object Doc | Where-Object { $_.visual.visualType -in 'slicer', 'advancedSlicerVisual' })
+        $all.Count | Should -BeGreaterThan 14
+        foreach ($s in $all) { $s.visual.PSObject.Properties['syncGroup'] | Should -BeNullOrEmpty -Because $s.name }
+    }
+
+    It 'adds no row for a report file without records (regression: expanding an empty list gave a row of nulls, shown as (Blank) in the slicers)' {
+        $records = [IO.File]::ReadAllText((Join-Path $Model 'tables/Records.tmdl'))
+        $records | Should -Match 'WithRows = Table\.SelectRows\(.*each not List\.IsEmpty\(\[Rows\]\)\)'
+        $records | Should -Match 'Rows = Table\.ExpandListColumn\(Loaded, "Rows"\)'
+        $records | Should -Match 'Loaded = if Table\.IsEmpty\(WithRows\)\s+then error'
+        $records | Should -Match 'each _ is record\)'
+    }
+
+    It 'lists the states chosen on Requirements (regression: the list kept to Fail and Error, so Manual left it empty)' {
+        $doc = ($DesignVisuals | Where-Object { $_.Doc.name -eq 'RequirementsFailing' }).Doc
+        $doc.visual.query.queryState.Values.projections.queryRef | Should -Contain 'Records.Machines to list'
+        $doc.visual.query.sortDefinition.sort[0].field.Measure.Property | Should -Be 'Machines to list'
+        $doc.visual.visualContainerObjects.title[0].properties.text.expr.Measure.Property | Should -Be 'Requirements list title'
+        $records = [IO.File]::ReadAllText((Join-Path $Model 'tables/Records.tmdl'))
+        $records | Should -Match "measure 'Machines to list' =\s+VAR chosen = ISFILTERED\(Records\[State\]\)\s+RETURN IF\(chosen, DISTINCTCOUNT\(Records\[ScanKey\]\)"
+        $records | Should -Match "measure 'RequirementsFailing empty' =\s+VAR shown = \[Machines to list\]"
+    }
+
+    It 'names every family code the catalogs use, for the Family slicers' {
+        $slicers = @($DesignVisuals | ForEach-Object Doc | Where-Object { $_.name -in 'RequirementsFamily', 'OverviewAreaSlicer', 'FindingsAreaSlicer' })
+        $slicers | Should -HaveCount 3
+        foreach ($s in $slicers) { $s.visual.query.queryState.Values.projections[0].queryRef | Should -Be 'Records.FamilyLabel' -Because $s.name }
+        $records = [IO.File]::ReadAllText((Join-Path $Model 'tables/Records.tmdl'))
+        $block = [regex]::Match($records, '(?s)FamilyNames = \[\r?\n(.*?)\r?\n\s*\],').Groups[1].Value
+        $named = @([regex]::Matches($block, '(?:#"([^"]+)"|\b(\w+)) = "[^"]+"') | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value })
+        $named.Count | Should -BeGreaterThan 50
+        @($named | Group-Object | Where-Object Count -gt 1) | Should -HaveCount 0 -Because 'a record can hold a name once'
+        # Families that are already words show as they are.
+        $words = 'Account', 'Admin', 'Audit', 'Data', 'Directory', 'Documentation', 'Feature', 'Malware', 'Organizational', 'Other', 'Physical', 'Technical'
+        $used = @(Get-ChildItem -LiteralPath (Join-Path $Root 'frameworks') -Filter '*.psd1' | ForEach-Object {
+                [regex]::Matches([IO.File]::ReadAllText($_.FullName), "Family\s*=\s*'([^']+)'") | ForEach-Object { $_.Groups[1].Value } } | Sort-Object -Unique)
+        $used.Count | Should -BeGreaterThan 40
+        foreach ($f in $used) { ($named + $words) | Should -Contain $f }
+        $records | Should -Match "ISFILTERED\('Records'\[FamilyLabel\]\)" -Because 'the reset tile shows while a family is chosen'
+    }
+
+    It 'gives every empty message room for three lines (regression: messages were cut off after one)' {
+        $cards = @($DesignVisuals | ForEach-Object Doc | Where-Object { $_.name -like '*Empty' })
+        $cards | Should -HaveCount 15
+        foreach ($c in $cards) {
+            $pad = $c.visual.visualContainerObjects.padding[0].properties
+            $room = $c.position.height - [double]($pad.top.expr.Literal.Value -replace 'D$') - [double]($pad.bottom.expr.Literal.Value -replace 'D$')
+            $room | Should -BeGreaterOrEqual 78 -Because $c.name
+            $c.visual.objects.value[0].properties.textWrap.expr.Literal.Value | Should -Be 'true' -Because $c.name
+            foreach ($k in 'padding', 'layout', 'cardCalloutArea') { $c.visual.objects.$k[0].properties.paddingUniform.expr.Literal.Value | Should -Be '0L' -Because "$($c.name) $k" }
+        }
+    }
+
+    It 'keeps Flags wide enough for its longest word (regression: elevated broke after elevate)' {
+        $hosts = ($DesignVisuals | Where-Object { $_.Doc.name -eq 'OverviewHosts' }).Doc
+        $flags = @($hosts.visual.objects.columnWidth | Where-Object { $_.selector.metadata -eq 'Scans.Flags' })
+        [double]($flags[0].properties.value.expr.Literal.Value -replace 'D$') | Should -BeGreaterOrEqual 70
     }
 
     It 'points every bookmark button at a bookmark, and every bookmark at visuals that exist' {
@@ -730,7 +791,7 @@ Describe 'Power BI design' {
         $history.visual.query.queryState.Values.projections.queryRef | Should -Contain 'Scans.CollectedUtc'
         $evidence.visual.query.queryState.Values.projections.queryRef | Should -Not -Contain 'Scans.CollectedUtc'
         $page = Read-JsonFile (Join-Path $Report 'pages/FindingDetail/page.json')
-        $off = @($page.visualInteractions | Where-Object type -eq 'NoFilter' | ForEach-Object { "$($_.source) > $($_.target)" } | Sort-Object)
+        $off = @($page.visualInteractions | Where-Object { $_.type -eq 'NoFilter' -and $_.target -notlike '*Empty' } | ForEach-Object { "$($_.source) > $($_.target)" } | Sort-Object)
         $off | Should -Be @('DetailEvidence > DetailFacts', 'DetailEvidence > DetailHistory', 'DetailHistory > DetailFacts')
     }
 
@@ -772,6 +833,106 @@ Describe 'Power BI design' {
         @($series | Where-Object Theme) | Should -BeNullOrEmpty
         @($series | Where-Object Value).Count | Should -BeGreaterThan 1
         foreach ($s in @($series | Where-Object Value)) { $light.ContainsKey($s.Value) | Should -BeTrue -Because "$($s.Visual) $($s.Value)" }
+    }
+
+    It 'keeps a tile readable while it is chosen, pointed at or pressed (regression: a plain "selected" is no state Desktop knows, so the theme''s own colours showed)' {
+        # The ids of Microsoft's report theme schema, actionStates-advancedSlicerVisual.
+        $known = 'default', 'selection:selected', 'interaction:hover', 'interaction:press'
+        $tiles = @($DesignVisuals | ForEach-Object Doc | Where-Object { $_.visual.visualType -eq 'advancedSlicerVisual' })
+        $tiles.Count | Should -Be 2
+        foreach ($t in $tiles) {
+            foreach ($part in 'value', 'label', 'fillCustom', 'outline') {
+                $ids = @($t.visual.objects.$part | Where-Object { $_.PSObject.Properties['selector'] } | ForEach-Object { $_.selector.id })
+                (@($ids | Sort-Object) -join ' ') | Should -Be (@($known | Sort-Object) -join ' ') -Because "$($t.name) $part"
+            }
+            foreach ($part in 'value', 'label') {
+                foreach ($e in $t.visual.objects.$part) { $e.properties.fontColor.solid.color.expr.Literal.Value | Should -Be "'#10201a'" -Because "$($t.name) $part" }
+            }
+        }
+    }
+
+    It 'draws a point at 0% for a scan where nothing passed (regression: it was blank, so the graph skipped it)' {
+        [IO.File]::ReadAllText((Join-Path $Model 'tables/Records.tmdl')) | Should -Match 'RETURN DIVIDE\(passed \+ 0, judged\)'
+    }
+
+    It 'leaves room below 0 on every line chart (regression: points at 0 were cut in half by the axis)' {
+        $lines = @($DesignVisuals | Where-Object { $_.Doc.visual.visualType -eq 'lineChart' } | ForEach-Object Doc)
+        $lines.Count | Should -Be 4
+        $records = [IO.File]::ReadAllText((Join-Path $Model 'tables/Records.tmdl'))
+        foreach ($doc in $lines) {
+            $start = $doc.visual.objects.valueAxis[0].properties.start.expr
+            if ($start.PSObject.Properties['Literal']) { [double]($start.Literal.Value.TrimEnd('D')) | Should -BeLessThan 0 -Because $doc.name }
+            else { $records | Should -Match "measure '$($start.Measure.Property)' = -0\.\d+ \* MAX\(1, " -Because $doc.name }
+        }
+        $rate = @($lines | Where-Object name -eq 'OverviewPassRate')[0]
+        [double]($rate.visual.objects.valueAxis[0].properties.end.expr.Literal.Value.TrimEnd('D')) | Should -BeGreaterThan 1
+    }
+
+    It 'reads the reports once for each table (regression: the weekly counts read them again for every week)' {
+        $fleet = [IO.File]::ReadAllText((Join-Path $Model 'tables/FleetWeek.tmdl'))
+        $fleet | Should -Match 'Source = Table\.Buffer\(Table\.SelectRows\(Table\.SelectColumns\(Scans,'
+        # Scans is named once in the steps, in the buffer.
+        [regex]::Matches([regex]::Match($fleet, '(?s)partition FleetWeek(.*)$').Groups[1].Value, '(?m)^(?!\s*//).*\(Scans\b').Count | Should -Be 1
+        $scans = [regex]::Match([IO.File]::ReadAllText((Join-Path $Model 'tables/Scans.tmdl')), '(?s)partition Scans(.*)$').Groups[1].Value
+        $scans | Should -Match 'Grouped = Table\.Buffer\(Table\.Group\(Records,'
+        [regex]::Matches($scans, '\(Records\b').Count | Should -Be 1
+        $scans | Should -Match 'Rows = List\.Buffer\(Table\.ToRecords\('
+    }
+
+    It 'says why a table or chart is empty (regression: an empty page looked like a fault)' {
+        $data = @($DesignVisuals | Where-Object { $_.Doc.visual.visualType -in $DataVisual })
+        $data.Count | Should -Be 15
+        $records = [IO.File]::ReadAllText((Join-Path $Model 'tables/Records.tmdl'))
+        foreach ($v in $data) {
+            $name = $v.Doc.name
+            $card = @($DesignVisuals | Where-Object { $_.Page -eq $v.Page -and $_.Doc.name -eq "${name}Empty" })
+            $card.Count | Should -Be 1 -Because $name
+            $card[0].Doc.visual.query.queryState.Data.projections[0].queryRef | Should -Be "Records.$name empty"
+            $m = [regex]::Match($records, "(?s)measure '$name empty' =(.*?)lineageTag")
+            $m.Success | Should -BeTrue -Because $name
+            # The reason comes before any "none".
+            $m.Groups[1].Value | Should -Match 'COALESCE\((\[(Latest scan|Scan) gap\]|IF\(ISEMPTY\(ALL\(Scans\)\))' -Because $name
+            # "None" is never said for checks that couldn't be judged, and it names scans that skipped some.
+            if ($m.Groups[1].Value -match '"No Fail') { $m.Groups[1].Value | Should -Match '(?s)Nothing to judge here.*"No Fail.*\[Elevation note\]' -Because $name }
+            # Behind the visual, which lets it through, and over the same place.
+            $card[0].Doc.position.z | Should -BeLessThan $v.Doc.position.z -Because $name
+            foreach ($side in 'x', 'y', 'width', 'height') { $card[0].Doc.position.$side | Should -Be $v.Doc.position.$side -Because "$name $side" }
+            $v.Doc.visual.visualContainerObjects.background[0].properties.show.expr.Literal.Value | Should -Be 'false' -Because $name
+        }
+    }
+
+    It 'filters each message as its table or chart is filtered, except by a click in that table or chart' {
+        foreach ($file in Get-ChildItem -LiteralPath (Join-Path $Report 'pages') -Recurse -Filter 'page.json') {
+            $doc = Read-JsonFile $file.FullName
+            $quiet = @($doc.visualInteractions | Where-Object type -eq 'NoFilter' | ForEach-Object { "$($_.source) $($_.target)" })
+            $names = @($DesignVisuals | Where-Object { $_.Page -eq $file.Directory.Name -and $_.Doc.visual.visualType -in $DataVisual } | ForEach-Object { $_.Doc.name })
+            $names.Count | Should -BeGreaterThan 0
+            foreach ($name in $names) {
+                $quiet | Should -Contain "$name ${name}Empty"
+                $own = @($quiet | Where-Object { $_ -like "* $name" } | ForEach-Object { "${_}Empty" }) + "$name ${name}Empty"
+                (@($quiet | Where-Object { $_ -like "* ${name}Empty" } | Sort-Object) -join ', ') | Should -Be (@($own | Sort-Object) -join ', ')
+            }
+        }
+    }
+
+    It 'filters a bar or ring chart on a click elsewhere, or leaves it alone, and never only dims it (regression: a dimmed bar beside a message that there were none)' {
+        $charts = @($DesignVisuals | Where-Object { $_.Doc.visual.visualType -in 'barChart', 'donutChart' })
+        $charts.Count | Should -Be 2
+        foreach ($chart in $charts) {
+            $doc = Read-JsonFile (Join-Path $Report "pages/$($chart.Page)/page.json")
+            $sources = @($DesignVisuals | Where-Object { $_.Page -eq $chart.Page -and $_.Doc.name -ne $chart.Doc.name -and $_.Doc.visual.visualType -in $DataVisual } | ForEach-Object { $_.Doc.name })
+            $sources.Count | Should -BeGreaterThan 0
+            foreach ($source in $sources) {
+                @($doc.visualInteractions | Where-Object { $_.source -eq $source -and $_.target -eq $chart.Doc.name -and $_.type -in 'DataFilter', 'NoFilter' }).Count | Should -Be 1 -Because "$source to $($chart.Doc.name)"
+            }
+        }
+    }
+
+    It 'filters nothing when a family bar is clicked (regression: a bar a status tile brought in stayed chosen after Reset filters, with nothing left to click)' {
+        $doc = Read-JsonFile (Join-Path $Report 'pages/Overview/page.json')
+        $quiet = @($doc.visualInteractions | Where-Object { $_.source -eq 'OverviewByArea' -and $_.type -eq 'NoFilter' } | ForEach-Object target)
+        foreach ($name in 'OverviewHosts', 'OverviewNotPassing', 'OverviewPassRate', 'OverviewStatusTiles', 'OverviewHostSlicer', 'OverviewGroupSlicer') { $quiet | Should -Contain $name }
+        @($doc.visualInteractions | Where-Object { $_.source -eq 'OverviewByArea' -and $_.type -ne 'NoFilter' }).Count | Should -Be 0
     }
 
     It 'gives every chart and table alt text' {
