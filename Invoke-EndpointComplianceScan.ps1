@@ -290,6 +290,13 @@
                        shows as 0%; a family bar filters nothing; Overview
                        and Findings slicers aren't linked; refresh reads
                        the reports fewer times. No scan changes.
+    1.3.5  2026-12-31  Local group members Windows can't name, such as a
+                       Microsoft Entra role, are listed by SID and counted;
+                       they were left out, so the administrators checks
+                       could pass wrongly. A list that isn't complete never
+                       passes. A STIG rule whose accepted alternative wasn't
+                       read is Skipped, not Fail. Snapshot schema 7 (reads 5
+                       and 6).
 #>
 
 [CmdletBinding()]
@@ -316,11 +323,12 @@ $ErrorActionPreference = 'Stop'
 $CsvOption = @{ Encoding = 'UTF8' }
 if ($PSVersionTable.PSVersion.Major -lt 6) { $CsvOption.NoTypeInformation = $true }
 
-$ComplianceScanVersion = '1.3.4'
-$SnapshotSchemaVersion = 6
+$ComplianceScanVersion = '1.3.5'
+$SnapshotSchemaVersion = 7
 # Older schemas this version still reads. Schema 5 has no Meta.AsSystem, which
-# reads as a scan run by a user.
-$SnapshotSchemaReadable = @(5, 6)
+# reads as a scan run by a user. Schemas 5 and 6 don't say whether a local group's
+# member list is complete, so it is never taken as the whole list.
+$SnapshotSchemaReadable = @(5, 6, 7)
 
 $StateRank = @{ Fail = 0; Error = 1; Accepted = 2; Skipped = 3; Manual = 4; Pass = 5; NotApplicable = 6 }
 
@@ -653,10 +661,16 @@ function Get-CheckTable {
             Needs = @('LocalAccounts')
             Test  = {
                 param($S, $T)
-                $members = @(Get-Prop (Get-Prop $S 'LocalAccounts') 'Administrators')
+                $accounts = Get-Prop $S 'LocalAccounts'
+                $members = @(Get-Prop $accounts 'Administrators' | Where-Object { $_ })
                 $ev = "$($members.Count) member(s), limit $($T.MaxLocalAdmins): " + ($members -join ', ')
-                if ($members.Count -le $T.MaxLocalAdmins) { return New-CheckResult Pass $ev }
-                New-CheckResult Fail $ev
+                if ($members.Count -gt $T.MaxLocalAdmins) { return New-CheckResult Fail $ev }
+                # Windows always has at least one administrator, so none means the
+                # list wasn't read.
+                $gap = Get-MemberListGap (Get-Prop $accounts 'AdministratorsComplete')
+                if (-not $gap -and $members.Count -eq 0) { $gap = 'No member was read.' }
+                if ($gap) { return New-CheckResult Skipped "$ev. $gap" }
+                New-CheckResult Pass $ev
             }
         }
 
@@ -1380,6 +1394,16 @@ function Format-NameList {
     return (($n[0..19] -join ', ') + ", and $($n.Count - 20) more")
 }
 
+function Get-MemberListGap {
+    # Why a local group's member list can't be taken as the whole list, or ''
+    # when it can. $Complete is the collector's own mark: absent from snapshots
+    # before schema 7, whose lists came from CIM.
+    param($Complete)
+    if ($null -eq $Complete) { return 'This snapshot is from version 1.3.4 or earlier, which left out members Windows can''t name; scan the machine again.' }
+    if (-not $Complete) { return 'Windows did not give the full member list, so there may be more.' }
+    return ''
+}
+
 function Get-DirectoryUser {
     # Enabled user accounts that are members, directly or through nesting, of any
     # of the named groups, once each.
@@ -1639,14 +1663,19 @@ $LocalTest = [ordered]@{
             if ($null -eq $groups) { throw 'Snapshot has no local group membership (LocalAccounts.Groups).' }
             $bad = [Collections.Generic.List[string]]::new()
             $hyperV = @()
+            $partial = [Collections.Generic.List[string]]::new()
+            $gap = ''
             foreach ($g in $PawEmptyGroups.Keys) {
                 $entry = Get-Prop $groups $g
                 if ($null -eq $entry) { throw "Snapshot has no local group '$g'." }
+                $why = Get-MemberListGap (Get-Prop $entry 'Complete')
+                if ($why) { $partial.Add($g); $gap = $why }
                 $m = @(Get-Prop $entry 'Members' | Where-Object { $null -ne $_ } | ForEach-Object { "$($_.Name)" })
                 if ($m.Count -eq 0) { continue }
                 if ($g -eq 'Hyper-V Administrators') { $hyperV = $m } else { $bad.Add("$($g): $(Format-NameList $m)") }
             }
             if ($bad.Count -gt 0) { return New-CheckResult Fail "Local privileged groups with members: $($bad -join '; ')." }
+            if ($partial.Count -gt 0) { return New-CheckResult Skipped "Members not fully read: $($partial -join ', '). $gap" }
             if ($hyperV.Count -gt 0) {
                 return New-CheckResult Manual "Hyper-V Administrators: $(Format-NameList $hyperV); the other local privileged groups are empty." 'Members are allowed only where the PAW runs Hyper-V.'
             }
@@ -1671,8 +1700,10 @@ $LocalTest = [ordered]@{
         Needs = 'LocalAccounts'
         Test  = {
             param($S)
-            $m = @(Get-Prop (Get-Prop $S 'LocalAccounts') 'Administrators' | Where-Object { $_ })
-            New-CheckResult Manual "Local Administrators: $(Format-NameList $m)." 'Confirm the only members are the group designated to manage this PAW and the local administrator account.'
+            $accounts = Get-Prop $S 'LocalAccounts'
+            $m = @(Get-Prop $accounts 'Administrators' | Where-Object { $_ })
+            $gap = Get-MemberListGap (Get-Prop $accounts 'AdministratorsComplete')
+            New-CheckResult Manual ("Local Administrators: $(Format-NameList $m)." + $(if ($gap) { " $gap" })) 'Confirm the only members are the group designated to manage this PAW and the local administrator account.'
         }
     }
     WindowsVersion = @{
@@ -1697,13 +1728,25 @@ function Test-Expectation {
         if ($standaloneOnly -and $inDomain) { return New-CheckResult NotApplicable 'Applies only to systems not joined to a domain; this one is joined to a domain.' }
     }
     if ($Expect.Contains('NotApplicableIf')) {
-        # The STIG waives this rule when the other rules it names are met.
+        # The STIG waives this rule when the other rules it names are met. When
+        # none of them fails but one wasn't read, a Fail here isn't proven: the
+        # rule may be waived. A Pass stands either way.
         $waiver = $Expect.NotApplicableIf
         $met = @(foreach ($e in @($waiver.Expect)) { Invoke-Expectation -Expect $e -Snapshot $Snapshot })
         if ($met.Count -gt 0 -and @($met | Where-Object { $_.State -ne 'Pass' }).Count -eq 0) {
             $rules = @($waiver.Rules)
             $verb = if ($rules.Count -gt 1) { 'are' } else { 'is' }
             return New-CheckResult NotApplicable "$($rules -join ' and ') $verb met, which the STIG accepts instead."
+        }
+        $unread = @($met | Where-Object { $_.State -in 'Skipped', 'Error' })
+        if ($unread.Count -gt 0 -and @($met | Where-Object { $_.State -eq 'Fail' }).Count -eq 0) {
+            $own = $Expect.Clone()
+            $own.Remove('NotApplicableIf')
+            $r = Test-Expectation $Snapshot $own
+            if ($r.State -ne 'Fail') { return $r }
+            $state = if (@($unread | Where-Object { $_.State -eq 'Error' }).Count -gt 0) { 'Error' } else { 'Skipped' }
+            $why = @($unread | ForEach-Object { "$($_.Evidence)".TrimEnd('.') } | Select-Object -Unique) -join '; '
+            return New-CheckResult $state "$($r.Evidence) The STIG accepts $(@($waiver.Rules) -join ' and ') instead, which couldn't be judged: $why."
         }
     }
     switch ("$($Expect.Source)") {
@@ -2142,7 +2185,7 @@ function Read-Snapshot {
     param([string]$Path)
     $s = Get-Content -LiteralPath $Path -Raw | ConvertFrom-Json
     $v = Get-Prop $s 'SchemaVersion'
-    if ($SnapshotSchemaReadable -notcontains $v) { throw "Snapshot $Path has schema version '$v'; this script reads versions $($SnapshotSchemaReadable -join ' and ')." }
+    if ($SnapshotSchemaReadable -notcontains $v) { throw "Snapshot $Path has schema version '$v'; this script reads versions $($SnapshotSchemaReadable -join ', ')." }
     return $s
 }
 
@@ -2327,33 +2370,96 @@ function Get-OptionalFeatureState {
     $all
 }
 
-function Get-LocalGroupMemberList {
-    # Direct members of one local group, by its well-known SID: CIM first, then
-    # ADSI (WinNT), which also lists members whose account no longer resolves.
-    param([string]$Sid)
-    try {
-        $g = Get-CimInstance -ClassName Win32_Group -Filter "LocalAccount=True AND SID='$Sid'" -ErrorAction Stop
-        if ($null -eq $g) { return [ordered]@{ Found = $false; Members = @() } }
-        $m = @(Get-CimAssociatedInstance -InputObject $g -Association Win32_GroupUser -ErrorAction Stop | ForEach-Object {
-                [ordered]@{ Name = "$($_.Domain)\$($_.Name)"; Sid = "$($_.SID)" }
-            })
-        return [ordered]@{ Found = $true; Members = $m }
-    } catch {
-        Write-Verbose "CIM membership of $Sid failed; trying ADSI: $($_.Exception.Message)"
-    }
-    try {
-        $name = ([Security.Principal.SecurityIdentifier]::new($Sid)).Translate([Security.Principal.NTAccount]).Value.Split('\')[-1]
-    } catch {
-        Write-Verbose "No local group with SID $($Sid): $($_.Exception.Message)"
-        return [ordered]@{ Found = $false; Members = @() }
-    }
-    $group = [adsi]"WinNT://$env:COMPUTERNAME/$name,group"
-    $m = @(foreach ($member in @($group.Invoke('Members'))) {
+function Get-AdsiGroupMember {
+    # The direct members of one local group from ADSI (WinNT), each as its
+    # ADsPath and SID. WinNT lists every member, named or not. A part that can't
+    # be read is left empty; the member still counts.
+    param([string]$Name)
+    $group = [adsi]"WinNT://$env:COMPUTERNAME/$Name,group"
+    foreach ($member in @($group.Invoke('Members'))) {
+        $path = ''
+        $sid = ''
+        try {
             $path = "$($member.GetType().InvokeMember('ADsPath', 'GetProperty', $null, $member, $null))"
-            $bytes = $member.GetType().InvokeMember('objectSid', 'GetProperty', $null, $member, $null)
-            [ordered]@{ Name = ($path -replace '^WinNT://', '' -replace '/', '\'); Sid = ConvertTo-SidText ([byte[]]$bytes) }
-        })
-    [ordered]@{ Found = $true; Members = $m }
+        } catch {
+            Write-Verbose "A member of $Name has no readable path: $($_.Exception.Message)"
+        }
+        try {
+            $sid = ConvertTo-SidText ([byte[]]$member.GetType().InvokeMember('objectSid', 'GetProperty', $null, $member, $null))
+        } catch {
+            Write-Verbose "Member '$path' of $Name has no readable SID: $($_.Exception.Message)"
+        }
+        [pscustomobject]@{ Path = $path; Sid = $sid }
+    }
+}
+
+function ConvertTo-GroupMember {
+    # One group member as Name and Sid. The name is Windows' own for the SID, or
+    # the one in the ADSI path. A member Windows can't name, such as a Microsoft
+    # Entra role or a deleted account, goes by its SID.
+    param([string]$Path, [string]$Sid)
+    $parts = @(($Path -replace '^WinNT://', '') -split '/' | Where-Object { $_ })
+    $last = if ($parts.Count -gt 0) { $parts[-1] } else { '' }
+    if (-not $Sid -and $last -match '^S-1-\d+(-\d+)+$') { $Sid = $last }
+    $name = ''
+    if ($Sid) { $name = (ConvertTo-IdentityEntry "*$Sid").Name }
+    if (-not $name -and $last -and $last -notmatch '^S-1-\d+(-\d+)+$') { $name = @($parts | Select-Object -Last 2) -join '\' }
+    if (-not $name) { $name = if ($Sid) { $Sid } else { '(member with no name or SID)' } }
+    [ordered]@{ Name = $name; Sid = $Sid }
+}
+
+function Get-LocalGroupMemberList {
+    # Direct members of one local group, by its well-known SID. ADSI (WinNT) is
+    # read first. CIM (Win32_GroupUser) leaves out every member Windows can't
+    # name, without an error, so a list from CIM is never Complete: it can prove
+    # that a group has members, but not that it has no others.
+    param([string]$Sid)
+    $cimGroup = $null
+    $name = ''
+    try {
+        $cimGroup = Get-CimInstance -ClassName Win32_Group -Filter "LocalAccount=True AND SID='$Sid'" -ErrorAction Stop
+        if ($null -eq $cimGroup) { return [ordered]@{ Found = $false; Complete = $true; Members = @() } }
+        $name = "$($cimGroup.Name)"
+    } catch {
+        Write-Verbose "CIM lookup of $Sid failed; resolving its name: $($_.Exception.Message)"
+        $name = "$((ConvertTo-IdentityEntry "*$Sid").Name)".Split('\')[-1]
+    }
+    if ($name) {
+        try {
+            $m = @(Get-AdsiGroupMember $name | ForEach-Object { ConvertTo-GroupMember $_.Path $_.Sid })
+            return [ordered]@{ Found = $true; Complete = $true; Members = $m }
+        } catch {
+            Write-Verbose "ADSI membership of $name failed; trying CIM: $($_.Exception.Message)"
+        }
+    }
+    $m = @()
+    if ($null -ne $cimGroup) {
+        try {
+            $m = @(Get-CimAssociatedInstance -InputObject $cimGroup -Association Win32_GroupUser -ErrorAction Stop | ForEach-Object {
+                    [ordered]@{ Name = "$($_.Domain)\$($_.Name)"; Sid = "$($_.SID)" }
+                })
+        } catch {
+            Write-Verbose "CIM membership of $name failed: $($_.Exception.Message)"
+        }
+    }
+    [ordered]@{ Found = $true; Complete = $false; Members = $m }
+}
+
+function Get-LocalAccountSnapshot {
+    # Local users, and the members of Administrators and of the groups the PAW
+    # STIG wants empty.
+    $users = @(Get-CimInstance -ClassName Win32_UserAccount -Filter 'LocalAccount=True' | ForEach-Object {
+        [ordered]@{ Name = "$($_.Name)"; Sid = "$($_.SID)"; Enabled = -not $_.Disabled; PasswordRequired = [bool]$_.PasswordRequired }
+    })
+    $admins = Get-LocalGroupMemberList 'S-1-5-32-544'
+    $groups = [ordered]@{}
+    foreach ($g in $PawEmptyGroups.Keys) { $groups[$g] = Get-LocalGroupMemberList $PawEmptyGroups[$g] }
+    [ordered]@{
+        Users                  = $users
+        Administrators         = @($admins.Members | ForEach-Object { $_.Name })
+        AdministratorsComplete = $admins.Found -and $admins.Complete
+        Groups                 = $groups
+    }
 }
 
 function ConvertTo-SidText {
@@ -2735,14 +2841,7 @@ function Get-EndpointSnapshot {
         if ($snap.Meta.ProductType -eq 2) {
             throw [System.PlatformNotSupportedException]::new('A domain controller has no local accounts; review domain accounts in Active Directory.')
         }
-        $users = @(Get-CimInstance -ClassName Win32_UserAccount -Filter 'LocalAccount=True' | ForEach-Object {
-            [ordered]@{ Name = "$($_.Name)"; Sid = "$($_.SID)"; Enabled = -not $_.Disabled; PasswordRequired = [bool]$_.PasswordRequired }
-        })
-        $group = Get-CimInstance -ClassName Win32_Group -Filter "LocalAccount=True AND SID='S-1-5-32-544'"
-        $admins = @(Get-CimAssociatedInstance -InputObject $group -Association Win32_GroupUser | ForEach-Object { "$($_.Domain)\$($_.Name)" })
-        $groups = [ordered]@{}
-        foreach ($g in $PawEmptyGroups.Keys) { $groups[$g] = Get-LocalGroupMemberList $PawEmptyGroups[$g] }
-        [ordered]@{ Users = $users; Administrators = $admins; Groups = $groups }
+        Get-LocalAccountSnapshot
     }
 
     Invoke-Collector $snap 'DeviceGuard' $elevated {

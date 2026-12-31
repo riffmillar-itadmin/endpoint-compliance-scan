@@ -608,15 +608,55 @@ Describe 'Expectations' {
         $r.Evidence | Should -Match $Evidence
     }
 
-    It 'judges a waived expectation normally when the waiver cannot be judged' {
+    It 'judges a waived expectation as <Want> when it is <Value> and the waiver has <Status> (regression: SMB1 rules failed without elevation)' -ForEach @(
+        @{ Value = 0; Status = 'Skipped'; Want = 'Skipped' }
+        @{ Value = 0; Status = 'Error'; Want = 'Error' }
+        @{ Value = 1; Status = 'Skipped'; Want = 'Pass' }
+    ) {
         $e = @{ Source = 'Registry'; Path = $Sys; Name = 'EnableLUA'; Op = 'eq'; Value = 1
             NotApplicableIf = @{ Rules = @('V-2'); Expect = @(@{ Source = 'Feature'; Name = 'SMB1Protocol'; State = 'Disabled' }) } }
         $r = Test-ExpectOn $e {
             param($s)
+            Write-RegFact $s "$Sys\EnableLUA" $Value
+            $s.Collection.Features.Status = $Status; $s.Collection.Features.Reason = 'Needs an elevated session.'
+        }
+        $r.State | Should -Be $Want
+        if ($Want -ne 'Pass') { $r.Evidence | Should -Match 'V-2 instead.*Needs an elevated session' }
+    }
+
+    It 'still fails a waived expectation when one named rule failed and another was not read' {
+        $e = @{ Source = 'Registry'; Path = $Sys; Name = 'EnableLUA'; Op = 'eq'; Value = 1
+            NotApplicableIf = @{ Rules = @('V-2', 'V-3'); Expect = @(
+                    @{ Source = 'Feature'; Name = 'SMB1Protocol'; State = 'Disabled' }
+                    @{ Source = 'Registry'; Path = $Sys; Name = 'PromptOnSecureDesktop'; Op = 'eq'; Value = 1 }
+                ) } }
+        $r = Test-ExpectOn $e {
+            param($s)
             Write-RegFact $s "$Sys\EnableLUA" 0
+            Write-RegFact $s "$Sys\PromptOnSecureDesktop" 0
             $s.Collection.Features.Status = 'Skipped'; $s.Collection.Features.Reason = 'Needs an elevated session.'
         }
         $r.State | Should -Be 'Fail'
+    }
+
+    It 'never fails a rule in any catalog that is waived by a rule it could not read' {
+        $checked = 0
+        foreach ($c in $Catalogs) {
+            foreach ($q in @($c.Requirements | Where-Object { $_.Contains('Expect') })) {
+                foreach ($e in @($q.Expect | Where-Object { $_.Contains('NotApplicableIf') })) {
+                    $s = Get-Fixture
+                    if ($e.Source -eq 'Registry') { Write-Fact $s.Registry "$($e.Path)\$($e.Name)" ([pscustomobject]@{ Present = $false; Value = $null; Denied = $false }) }
+                    else { Write-Fact $s.Features $e.Name ([pscustomobject]@{ Present = $true; State = 'Enabled' }) }
+                    foreach ($w in @($e.NotApplicableIf.Expect)) {
+                        if ($w.Source -eq 'Feature') { $s.Collection.Features.Status = 'Skipped'; $s.Collection.Features.Reason = 'Needs an elevated session.' }
+                        else { Write-Fact $s.Registry "$($w.Path)\$($w.Name)" ([pscustomobject]@{ Present = $false; Value = $null; Denied = $true }) }
+                    }
+                    (Invoke-Expectation -Expect $e -Snapshot $s).State | Should -Be 'Skipped' -Because "$($c.Id) $($q.Id)"
+                    $checked++
+                }
+            }
+        }
+        $checked | Should -Be 22
     }
 
     It 'errors a DomainOnly expectation when the snapshot has no domain membership' {
@@ -1030,6 +1070,31 @@ Describe 'PAW STIG' {
         $r.State | Should -Be 'Skipped'
     }
 
+    It 'fails a group that should be empty when its only member has no name, and shows the SID' {
+        $r = Get-PawResult { param($s) $s.LocalAccounts.Groups.'Remote Desktop Users'.Members = @([pscustomobject]@{ Name = 'S-1-12-1-11-22-33-44'; Sid = 'S-1-12-1-11-22-33-44' }) } 'V-243463'
+        $r.State | Should -Be 'Fail'
+        $r.Evidence | Should -Match 'Remote Desktop Users: S-1-12-1-11-22-33-44'
+    }
+
+    It 'skips the local group rule, never passes it, when a member list is <Case>' -ForEach @(
+        @{ Case = 'not complete'; Mutate = { param($s) $s.LocalAccounts.Groups.'Power Users'.Complete = $false }; Text = 'Power Users\. Windows did not give' }
+        @{ Case = 'from a snapshot before schema 7'; Mutate = { param($s) $s.LocalAccounts.Groups.'Power Users'.PSObject.Properties.Remove('Complete') }; Text = 'scan the machine again' }
+        @{ Case = 'not complete and only Hyper-V Administrators has members'; Mutate = { param($s) Write-GroupMember $s 'Hyper-V Administrators' 'A'; $s.LocalAccounts.Groups.'Power Users'.Complete = $false }; Text = 'Power Users' }
+    ) {
+        $r = Get-PawResult $Mutate 'V-243463'
+        $r.State | Should -Be 'Skipped'
+        $r.Evidence | Should -Match $Text
+    }
+
+    It 'still fails a local group with a member when its list is not complete' {
+        (Get-PawResult { param($s) Write-GroupMember $s 'Power Users' 'B'; $s.LocalAccounts.Groups.'Power Users'.Complete = $false } 'V-243463').State | Should -Be 'Fail'
+    }
+
+    It 'says so when the Administrators it lists may not be all of them' {
+        (Get-PawResult { param($s) $s.LocalAccounts.AdministratorsComplete = $false } 'V-243462').Evidence | Should -Match 'there may be more'
+        (Get-PawResult {} 'V-243462').Evidence | Should -Not -Match 'may be more|scan the machine'
+    }
+
     It 'errors the local group rule on a snapshot without local group membership' {
         (Get-PawResult { param($s) $s.LocalAccounts.PSObject.Properties.Remove('Groups') } 'V-243463').State | Should -Be 'Error'
     }
@@ -1079,6 +1144,121 @@ Describe 'Optional feature sources' {
         $f['Odd'] | Should -Be 'Unknown'
         $FeatureOnStates | Should -Contain $f['TelnetClient']
         $FeatureOnStates | Should -Not -Contain $f['TFTP']
+    }
+}
+
+Describe 'Local group members (regression: members Windows cannot name were left out)' {
+    BeforeAll {
+        # Linux has no CIM cmdlets; give Mock something to replace there.
+        $script:AddedStub = @()
+        if (-not (Get-Command Get-CimInstance -ErrorAction SilentlyContinue)) {
+            function global:Get-CimInstance { [CmdletBinding()] param($ClassName, $Filter) throw "Not mocked ($ClassName, $Filter)." }
+            $script:AddedStub += 'Get-CimInstance'
+        }
+        if (-not (Get-Command Get-CimAssociatedInstance -ErrorAction SilentlyContinue)) {
+            function global:Get-CimAssociatedInstance { [CmdletBinding()] param([Microsoft.Management.Infrastructure.CimInstance]$InputObject, $Association) throw "Not mocked ($InputObject, $Association)." }
+            $script:AddedStub += 'Get-CimAssociatedInstance'
+        }
+        $script:EntraRole = 'S-1-12-1-11-22-33-44'
+        $script:Pc = 'S-1-5-21-1000000001-1000000002-1000000003'
+        # The checks, on the fixture with this list of local accounts.
+        function Get-StateWith {
+            param($Accounts, [string]$Framework, [string]$Requirement)
+            $s = Get-CompliantSnapshot (Get-Framework $Framework)
+            $s.LocalAccounts = $Accounts | ConvertTo-Json -Depth 6 | ConvertFrom-Json
+            $for = Get-Framework $Framework
+            (Invoke-Evaluation $s -Thresholds (Get-Threshold $for) -Level $null -For $for).Requirements | Where-Object Requirement -eq $Requirement
+        }
+    }
+    AfterAll {
+        foreach ($name in $script:AddedStub) { Remove-Item "Function:\$name" }
+    }
+    BeforeEach {
+        Mock ConvertTo-IdentityEntry {
+            $sid = $Item.TrimStart('*')
+            $name = switch -Wildcard ($sid) { '*-1001' { 'WESTMARK-PC01\tech01' } '*-500' { 'WESTMARK-PC01\WestAdmin' } default { '' } }
+            [ordered]@{ Sid = $sid; Name = $name }
+        }
+        Mock Get-CimInstance { [pscustomobject]@{ Name = 'WestAdmin'; SID = "$Pc-500"; Disabled = $true; PasswordRequired = $true } } -ParameterFilter { $ClassName -eq 'Win32_UserAccount' }
+        Mock Get-CimInstance { [pscustomobject]@{ Name = "$Filter" -replace "^.*SID='([^']+)'$", '$1' } } -ParameterFilter { $ClassName -eq 'Win32_Group' }
+        # CIM as it behaves on an Entra-joined PC: the role is missing, with no error.
+        # The real cmdlet takes only a CimInstance; the mock takes the stand-in group.
+        Mock Get-CimAssociatedInstance -RemoveParameterType 'InputObject' {
+            if ("$($InputObject.Name)" -eq 'S-1-5-32-544') {
+                [pscustomobject]@{ Domain = 'WESTMARK-PC01'; Name = 'WestAdmin'; SID = "$Pc-500" }
+                [pscustomobject]@{ Domain = 'WESTMARK-PC01'; Name = 'tech01'; SID = "$Pc-1001" }
+            }
+        }
+        Mock Get-AdsiGroupMember {
+            if ($Name -eq 'S-1-5-32-544') {
+                [pscustomobject]@{ Path = 'WinNT://WORKGROUP/WESTMARK-PC01/WestAdmin'; Sid = "$Pc-500" }
+                [pscustomobject]@{ Path = 'WinNT://WORKGROUP/WESTMARK-PC01/tech01'; Sid = "$Pc-1001" }
+                [pscustomobject]@{ Path = "WinNT://$EntraRole"; Sid = $EntraRole }
+            } elseif ($Name -eq 'S-1-5-32-555') {
+                [pscustomobject]@{ Path = "WinNT://$EntraRole"; Sid = $EntraRole }
+            }
+        }
+    }
+
+    It 'lists every administrator, with the SID for one that has no name' {
+        $a = Get-LocalAccountSnapshot
+        $a.Administrators | Should -Be @('WESTMARK-PC01\WestAdmin', 'WESTMARK-PC01\tech01', $EntraRole)
+        $a.AdministratorsComplete | Should -BeTrue
+        @($a.Users).Count | Should -Be 1
+        Should -Invoke Get-CimAssociatedInstance -Times 0 -Exactly
+    }
+
+    It 'fails <Framework> <Requirement> on an administrator or group member with no name' -ForEach @(
+        @{ Framework = 'CMMC'; Requirement = '3.1.5' }
+        @{ Framework = 'SOX-ITGC'; Requirement = 'APD-04' }
+        @{ Framework = 'DISA-STIG-Win11'; Requirement = 'V-253269' }
+        @{ Framework = 'DISA-STIG-PAW'; Requirement = 'V-243463' }
+    ) {
+        $r = Get-StateWith (Get-LocalAccountSnapshot) $Framework $Requirement
+        $r.State | Should -Be 'Fail'
+        $r.Evidence | Should -Match $EntraRole
+    }
+
+    It 'lists the administrator with no name for PAW V-243462' {
+        (Get-StateWith (Get-LocalAccountSnapshot) 'DISA-STIG-PAW' 'V-243462').Evidence | Should -Match $EntraRole
+    }
+
+    It 'falls back to CIM when ADSI fails, and skips <Framework> <Requirement> instead of passing it' -ForEach @(
+        @{ Framework = 'CMMC'; Requirement = '3.1.5' }
+        @{ Framework = 'DISA-STIG-PAW'; Requirement = 'V-243463' }
+    ) {
+        Mock Get-AdsiGroupMember { throw 'ADSI is not available.' }
+        $a = Get-LocalAccountSnapshot
+        $a.Administrators | Should -Be @('WESTMARK-PC01\WestAdmin', 'WESTMARK-PC01\tech01')
+        $a.AdministratorsComplete | Should -BeFalse
+        $r = Get-StateWith $a $Framework $Requirement
+        $r.State | Should -Be 'Skipped'
+        $r.Evidence | Should -Match 'may be more'
+    }
+
+    It 'is not complete when neither source answers, and keeps the users' {
+        Mock Get-AdsiGroupMember { throw 'ADSI is not available.' }
+        Mock Get-CimAssociatedInstance -RemoveParameterType 'InputObject' { throw 'CIM is not available.' }
+        $a = Get-LocalAccountSnapshot
+        $a.AdministratorsComplete | Should -BeFalse
+        @($a.Users).Count | Should -Be 1
+        (Get-StateWith $a 'CMMC' '3.1.5').State | Should -Be 'Skipped'
+    }
+
+    It 'takes a group this Windows does not have as empty' {
+        Mock Get-CimInstance { } -ParameterFilter { $ClassName -eq 'Win32_Group' }
+        $g = Get-LocalGroupMemberList 'S-1-5-32-578'
+        $g.Found | Should -BeFalse
+        $g.Complete | Should -BeTrue
+    }
+
+    It 'names a member from <Case>' -ForEach @(
+        @{ Case = 'its SID'; Path = 'WinNT://WORKGROUP/WESTMARK-PC01/tech01'; Sid = 'S-1-5-21-1-2-3-1001'; Want = 'WESTMARK-PC01\tech01' }
+        @{ Case = 'its path when the SID has no name'; Path = 'WinNT://WESTMARK/Domain Admins'; Sid = 'S-1-5-21-1-2-3-512'; Want = 'WESTMARK\Domain Admins' }
+        @{ Case = 'the SID in its path'; Path = 'WinNT://S-1-5-21-1-2-3-1105'; Sid = ''; Want = 'S-1-5-21-1-2-3-1105' }
+        @{ Case = 'nothing readable'; Path = ''; Sid = ''; Want = '(member with no name or SID)' }
+    ) {
+        (ConvertTo-GroupMember $Path $Sid).Name | Should -Be $Want
     }
 }
 
@@ -1248,6 +1428,20 @@ Describe 'Platform' {
             $r.Evidence | Should -Match 'domain controller'
         }
         Get-ScanExitCode (Invoke-Evaluation $s).Requirements | Should -Be 0
+    }
+}
+
+Describe 'Administrators count' {
+    It 'is <Want> when <Case>' -ForEach @(
+        @{ Case = 'the list is complete and within the limit'; Want = 'Pass'; Mutate = { param($s) $null = $s } }
+        @{ Case = 'the list is not complete and within the limit'; Want = 'Skipped'; Mutate = { param($s) $s.LocalAccounts.AdministratorsComplete = $false } }
+        @{ Case = 'the snapshot is from before schema 7'; Want = 'Skipped'; Mutate = { param($s) $s.LocalAccounts.PSObject.Properties.Remove('AdministratorsComplete') } }
+        @{ Case = 'no member was read'; Want = 'Skipped'; Mutate = { param($s) $s.LocalAccounts.Administrators = @() } }
+        @{ Case = 'the list is not complete and already over the limit'; Want = 'Fail'; Mutate = { param($s) $s.LocalAccounts.AdministratorsComplete = $false; $s.LocalAccounts.Administrators += 'S-1-12-1-11-22-33-44' } }
+    ) {
+        $s = Get-Fixture
+        & $Mutate $s
+        (Get-CheckState $s 'AC-LocalAdminCount').State | Should -Be $Want
     }
 }
 

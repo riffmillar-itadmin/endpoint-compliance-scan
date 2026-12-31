@@ -133,8 +133,9 @@ NotApplicable on a domain member.
 it NotApplicable when every expectation in `Expect` passes, for STIG rules that
 say "if WN25-00-000380 is configured, this is not applicable". `Rules` names the
 rules those expectations come from, for the evidence. The generator copies them
-from the named rules, so they always match. If any of them doesn't pass, or can't
-be judged, the expectation is judged as usual.
+from the named rules, so they always match. If any of them fails, the expectation
+is judged as usual. If none fails but one can't be judged, a Pass stands, and a
+Fail becomes Skipped (or Error), because the rule may not apply.
 
 `Also = @(...)` lists extra values that pass, for example `Also = @(0, -1)` on a
 lockout duration where 0 and -1 mean "until an administrator unlocks it".
@@ -168,6 +169,9 @@ than one setting or needs judgement.
 | `LocalLogonHolders` | user rights | Everyone, Authenticated Users, Users, Guests, Domain Users or Domain Guests holds Allow log on locally | anyone other than Administrators holds it, to confirm each is a designated management group |
 | `LocalAdministrators` | local accounts | | always, listing the members of the local Administrators group |
 | `WindowsVersion` | the snapshot's metadata | | always, giving the Windows edition and version |
+
+A group member Windows can't name, such as a Microsoft Entra role, is listed by its
+SID. `PrivilegedGroupsEmpty` is Skipped when a member list couldn't be read in full.
 
 Device Guard is read from `Win32_DeviceGuard`; a Windows that doesn't report it
 makes these rules Skipped, never Passed. Local group members are read through CIM,
