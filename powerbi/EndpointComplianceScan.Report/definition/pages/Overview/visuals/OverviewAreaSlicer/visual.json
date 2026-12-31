@@ -2,10 +2,10 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
   "name": "OverviewAreaSlicer",
   "position": {
-    "x": 764,
+    "x": 644,
     "y": 168,
     "z": 2300,
-    "width": 212,
+    "width": 320,
     "height": 52,
     "tabOrder": 2300
   },
@@ -23,11 +23,11 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Family"
+                  "Property": "FamilyLabel"
                 }
               },
-              "queryRef": "Records.Family",
-              "nativeQueryRef": "Family",
+              "queryRef": "Records.FamilyLabel",
+              "nativeQueryRef": "FamilyLabel",
               "displayName": "Family",
               "active": true
             }
@@ -89,11 +89,6 @@
           }
         }
       ]
-    },
-    "syncGroup": {
-      "groupName": "audit-area",
-      "fieldChanges": true,
-      "filterChanges": true
     }
   }
 }

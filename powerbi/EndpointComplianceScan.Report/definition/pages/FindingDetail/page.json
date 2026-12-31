@@ -62,6 +62,21 @@
       "source": "DetailEvidence",
       "target": "DetailHistory",
       "type": "NoFilter"
+    },
+    {
+      "source": "DetailEvidence",
+      "target": "DetailHistoryEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "DetailEvidence",
+      "target": "DetailEvidenceEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "DetailHistory",
+      "target": "DetailHistoryEmpty",
+      "type": "NoFilter"
     }
   ]
 }

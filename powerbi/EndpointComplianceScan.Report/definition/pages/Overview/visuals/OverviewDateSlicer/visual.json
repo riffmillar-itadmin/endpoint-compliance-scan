@@ -5,7 +5,7 @@
     "x": 16,
     "y": 168,
     "z": 2000,
-    "width": 288,
+    "width": 200,
     "height": 52,
     "tabOrder": 2000
   },
@@ -69,11 +69,6 @@
           }
         }
       ]
-    },
-    "syncGroup": {
-      "groupName": "audit-date",
-      "fieldChanges": true,
-      "filterChanges": true
     }
   }
 }

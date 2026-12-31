@@ -105,6 +105,131 @@
       "source": "OverviewNotPassing",
       "target": "OverviewPassRate",
       "type": "NoFilter"
+    },
+    {
+      "source": "OverviewByArea",
+      "target": "OverviewAreaSlicer",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewByArea",
+      "target": "OverviewDateSlicer",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewByArea",
+      "target": "OverviewGroupSlicer",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewByArea",
+      "target": "OverviewHostSlicer",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewByArea",
+      "target": "OverviewHosts",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewByArea",
+      "target": "OverviewNotPassing",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewByArea",
+      "target": "OverviewSeveritySlicer",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewByArea",
+      "target": "OverviewStatusSlicer",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewByArea",
+      "target": "OverviewStatusTiles",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewHosts",
+      "target": "OverviewByArea",
+      "type": "DataFilter"
+    },
+    {
+      "source": "OverviewNotPassing",
+      "target": "OverviewByArea",
+      "type": "DataFilter"
+    },
+    {
+      "source": "OverviewStatusTiles",
+      "target": "OverviewPassRateEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewStatusSlicer",
+      "target": "OverviewPassRateEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewPassRate",
+      "target": "OverviewByAreaEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewPassRate",
+      "target": "OverviewHostsEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewPassRate",
+      "target": "OverviewNotPassingEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewByArea",
+      "target": "OverviewPassRateEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewHosts",
+      "target": "OverviewPassRateEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewNotPassing",
+      "target": "OverviewPassRateEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewByArea",
+      "target": "OverviewHostsEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewByArea",
+      "target": "OverviewNotPassingEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewByArea",
+      "target": "OverviewByAreaEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewHosts",
+      "target": "OverviewHostsEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewNotPassing",
+      "target": "OverviewNotPassingEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "OverviewPassRate",
+      "target": "OverviewPassRateEmpty",
+      "type": "NoFilter"
     }
   ]
 }

@@ -284,6 +284,12 @@
                        tile fills the lists and charts; a click on the pass
                        rate filters nothing; Finding detail shows every
                        scan; tables fit their cards. No scan changes.
+    1.3.4  2026-12-30  Power BI template fixes: tiles stay readable when
+                       chosen or pointed at; an empty table or chart says
+                       why; points at 0 show whole and a scan with no Pass
+                       shows as 0%; a family bar filters nothing; Overview
+                       and Findings slicers aren't linked; refresh reads
+                       the reports fewer times. No scan changes.
 #>
 
 [CmdletBinding()]
@@ -310,7 +316,7 @@ $ErrorActionPreference = 'Stop'
 $CsvOption = @{ Encoding = 'UTF8' }
 if ($PSVersionTable.PSVersion.Major -lt 6) { $CsvOption.NoTypeInformation = $true }
 
-$ComplianceScanVersion = '1.3.3'
+$ComplianceScanVersion = '1.3.4'
 $SnapshotSchemaVersion = 6
 # Older schemas this version still reads. Schema 5 has no Meta.AsSystem, which
 # reads as a scan run by a user.

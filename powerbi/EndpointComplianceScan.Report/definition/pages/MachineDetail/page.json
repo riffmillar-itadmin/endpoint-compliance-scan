@@ -102,5 +102,12 @@
       }
     ]
   },
-  "visibility": "HiddenInViewMode"
+  "visibility": "HiddenInViewMode",
+  "visualInteractions": [
+    {
+      "source": "DetailRequirements",
+      "target": "DetailRequirementsEmpty",
+      "type": "NoFilter"
+    }
+  ]
 }

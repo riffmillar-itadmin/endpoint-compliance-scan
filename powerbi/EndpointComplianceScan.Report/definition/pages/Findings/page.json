@@ -4,5 +4,22 @@
   "displayName": "Findings",
   "displayOption": "FitToPage",
   "height": 720,
-  "width": 1280
+  "width": 1280,
+  "visualInteractions": [
+    {
+      "source": "FindingsTable",
+      "target": "FindingsDonut",
+      "type": "DataFilter"
+    },
+    {
+      "source": "FindingsDonut",
+      "target": "FindingsDonutEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "FindingsTable",
+      "target": "FindingsTableEmpty",
+      "type": "NoFilter"
+    }
+  ]
 }

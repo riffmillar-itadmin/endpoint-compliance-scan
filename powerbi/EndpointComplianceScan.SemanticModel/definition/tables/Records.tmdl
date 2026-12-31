@@ -11,6 +11,18 @@ table Records
 		formatString: 0
 		lineageTag: a6c60639-9306-5fd7-9376-8fd850e0d1d4
 
+	/// Scans in context where the requirement is Fail or Error, or has the states chosen in the State slicer.
+	measure 'Machines to list' =
+			VAR chosen = ISFILTERED(Records[State])
+			RETURN IF(chosen, DISTINCTCOUNT(Records[ScanKey]), CALCULATE(DISTINCTCOUNT(Records[ScanKey]), KEEPFILTERS(Records[State] IN { "Fail", "Error" })))
+		formatString: 0
+		lineageTag: 04b8d888-ef83-52a6-977e-ee12f82852be
+
+	/// The title of the list on Requirements.
+	measure 'Requirements list title' = IF(ISFILTERED(Records[State]), "Requirements with the states chosen", "Most failing")
+		isHidden
+		lineageTag: 584e17d0-f680-57f5-8c4d-b198155d02d5
+
 	/// Scans in context with the requirement and status; blank for none, so a table lists only what occurs.
 	measure 'Machines with result' = DISTINCTCOUNT(Records[ScanKey])
 		formatString: 0
@@ -74,6 +86,150 @@ table Records
 		isHidden
 		lineageTag: c47f36f6-d077-5d93-9d54-438b63c6c965
 
+	/// Why a visual that reads every scan is empty; blank when there are results.
+	measure 'Scan gap' =
+			SWITCH(TRUE(),
+				ISEMPTY(ALL(Scans)), "No reports loaded. Set ReportFolder, then refresh.",
+				ISEMPTY(Scans), "No scan matches the filters.",
+				ISBLANK(CALCULATE(COUNTROWS(Records), REMOVEFILTERS('Status'))), "No requirement matches the filters.")
+		isHidden
+		lineageTag: 691e38a2-17e5-5208-a559-1bb78007751d
+
+	/// Why a visual that reads the latest scans is empty; blank when there are results.
+	measure 'Latest scan gap' =
+			COALESCE([Scan gap],
+				IF(ISBLANK(CALCULATE(COUNTROWS(Scans), KEEPFILTERS(Scans[IsLatest] = TRUE()))), "No machine's latest scan matches the filters."),
+				IF(ISBLANK(CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE()), REMOVEFILTERS('Status'))), "No requirement on the latest scans matches the filters."))
+		isHidden
+		lineageTag: a956e76a-86fb-5bdf-bf24-5748982a26d1
+
+	/// How many machines a "none" can't fully speak for: a scan that isn't elevated skips checks.
+	measure 'Elevation note' =
+			VAR n = CALCULATE(DISTINCTCOUNT(Scans[ComputerName]), KEEPFILTERS(Scans[IsLatest] = TRUE()), KEEPFILTERS(Scans[IsElevated] = FALSE()))
+			RETURN IF(n > 0, " " & n & IF(n = 1, " machine", " machines") & " scanned without elevation, so some checks were skipped.", "")
+		isHidden
+		lineageTag: 25a62344-c20e-5d69-a6d5-1b7c1523140f
+
+	/// What OverviewPassRate says when it is empty.
+	measure 'OverviewPassRate empty' =
+			VAR shown = IF(ISBLANK([Pass rate]), 0, 1)
+			RETURN IF(shown > 0, "", COALESCE([Scan gap], IF(ISBLANK(CALCULATE(COUNTROWS(Records), REMOVEFILTERS('Status'), Records[State] IN { "Pass", "Fail", "Error" })), "Nothing to judge here: no result is Pass, Fail or Error."), "No pass rate for these scans."))
+		isHidden
+		lineageTag: ee38d3e8-737f-5033-ae2b-046ef7ca9602
+
+	/// What OverviewByArea says when it is empty.
+	measure 'OverviewByArea empty' =
+			VAR shown = IF(COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status')), CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE())), CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE()), KEEPFILTERS(Records[State] IN { "Fail", "Error" })))
+			RETURN IF(shown > 0, "", COALESCE([Latest scan gap], IF(NOT (COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status'))), IF(ISBLANK(CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE()), REMOVEFILTERS('Status'), Records[State] IN { "Pass", "Fail", "Error" })), "Nothing to judge here: no result is Pass, Fail or Error.")), IF(COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status')), "No requirement has the status chosen.", "No Fail or Error.") & [Elevation note]))
+		isHidden
+		lineageTag: 91e4d2aa-3d26-52b5-9b02-78ce30cbe1ce
+
+	/// What OverviewHosts says when it is empty.
+	measure 'OverviewHosts empty' =
+			VAR shown = CALCULATE(COUNTROWS(Scans), KEEPFILTERS(Scans[IsLatest] = TRUE()))
+			RETURN IF(shown > 0, "", COALESCE([Latest scan gap], "No machine to show."))
+		isHidden
+		lineageTag: 021a0bf9-3e93-5ee7-ae0a-dafb6af18aab
+
+	/// What OverviewNotPassing says when it is empty.
+	measure 'OverviewNotPassing empty' =
+			VAR shown = IF(COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status')), CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE())), CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE()), KEEPFILTERS(Records[State] IN { "Fail", "Error" })))
+			RETURN IF(shown > 0, "", COALESCE([Latest scan gap], IF(NOT (COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status'))), IF(ISBLANK(CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE()), REMOVEFILTERS('Status'), Records[State] IN { "Pass", "Fail", "Error" })), "Nothing to judge here: no result is Pass, Fail or Error.")), IF(COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status')), "No requirement has the status chosen.", "No Fail or Error.") & [Elevation note]))
+		isHidden
+		lineageTag: dd4ec24a-9f07-594d-b976-16d51bded4c7
+
+	/// What FindingsDonut says when it is empty.
+	measure 'FindingsDonut empty' =
+			VAR shown = CALCULATE([Checks to chart], KEEPFILTERS(Scans[IsLatest] = TRUE()))
+			RETURN IF(shown > 0, "", COALESCE([Latest scan gap], IF(NOT (COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status'))), IF(ISBLANK(CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE()), REMOVEFILTERS('Status'), Records[State] IN { "Pass", "Fail", "Error" })), "Nothing to judge here: no result is Pass, Fail or Error.")), IF(COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status')), "No requirement has the status chosen.", "No Fail.") & [Elevation note]))
+		isHidden
+		lineageTag: a87be09f-37a2-5d9a-ab65-3b0b0cf16634
+
+	/// What FindingsTable says when it is empty.
+	measure 'FindingsTable empty' =
+			VAR shown = IF(COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status')), CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE())), CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE()), KEEPFILTERS(Records[State] IN { "Fail", "Error" })))
+			RETURN IF(shown > 0, "", COALESCE([Latest scan gap], IF(NOT (COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status'))), IF(ISBLANK(CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE()), REMOVEFILTERS('Status'), Records[State] IN { "Pass", "Fail", "Error" })), "Nothing to judge here: no result is Pass, Fail or Error.")), IF(COUNTROWS(ALLSELECTED('Status')) < COUNTROWS(ALL('Status')), "No requirement has the status chosen.", "No Fail or Error.") & [Elevation note]))
+		isHidden
+		lineageTag: 8cba7908-2fca-5b54-9b73-838790282a07
+
+	/// What RequirementsFailing says when it is empty.
+	measure 'RequirementsFailing empty' =
+			VAR shown = [Machines to list]
+			RETURN IF(shown > 0, "", COALESCE([Latest scan gap], IF(ISBLANK(CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE()), REMOVEFILTERS('Status'), Records[State] IN { "Pass", "Fail", "Error" })), "Nothing to judge here: no result is Pass, Fail or Error."), "No Fail or Error." & [Elevation note]))
+		isHidden
+		lineageTag: 42f3d307-b4bd-5e5d-93a8-1875f594c55a
+
+	/// What RequirementsGrid says when it is empty.
+	measure 'RequirementsGrid empty' =
+			VAR shown = CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE()))
+			RETURN IF(shown > 0, "", COALESCE([Latest scan gap], "No requirement matches the filters."))
+		isHidden
+		lineageTag: eff18eb2-1a3d-57fb-bfa8-2652cfcd5b19
+
+	/// What TrendsFail says when it is empty.
+	measure 'TrendsFail empty' =
+			VAR shown = COUNTROWS(Scans)
+			RETURN IF(shown > 0, "", COALESCE([Scan gap], "No scan to show."))
+		isHidden
+		lineageTag: 296e87f8-8bb0-5cf8-93e7-32e318542e4b
+
+	/// What TrendsError says when it is empty.
+	measure 'TrendsError empty' =
+			VAR shown = COUNTROWS(Scans)
+			RETURN IF(shown > 0, "", COALESCE([Scan gap], "No scan to show."))
+		isHidden
+		lineageTag: 8a76a2a6-01aa-5297-bf50-2d2465351c25
+
+	/// What TrendsScans says when it is empty.
+	measure 'TrendsScans empty' =
+			VAR shown = COUNTROWS(Scans)
+			RETURN IF(shown > 0, "", COALESCE([Scan gap], "No scan to show."))
+		isHidden
+		lineageTag: 521ea1d8-6b81-587c-9dbb-4984365a404f
+
+	/// What TrendsFleet says when it is empty.
+	measure 'TrendsFleet empty' =
+			VAR shown = COUNTROWS(FleetWeek)
+			RETURN IF(shown > 0, "", COALESCE(IF(ISEMPTY(ALL(Scans)), "No reports loaded. Set ReportFolder, then refresh."), "No weekly counts match the filters."))
+		isHidden
+		lineageTag: 4da12ff2-ed79-5e8a-8213-36bf1d50b853
+
+	/// What DetailRequirements says when it is empty.
+	measure 'DetailRequirements empty' =
+			VAR shown = CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE()))
+			RETURN IF(shown > 0, "", COALESCE([Latest scan gap], "No requirement for this machine."))
+		isHidden
+		lineageTag: ee9478d7-78c2-5997-b879-753dac41dc3b
+
+	/// What DetailEvidence says when it is empty.
+	measure 'DetailEvidence empty' =
+			VAR shown = [In evidence]
+			RETURN IF(shown > 0, "", COALESCE([Scan gap], "No result for this requirement. Choose one on Findings, then Finding detail."))
+		isHidden
+		lineageTag: 8b630bc2-ff56-59ce-9057-39c89a1a0391
+
+	/// What DetailHistory says when it is empty.
+	measure 'DetailHistory empty' =
+			VAR shown = COUNTROWS(Records)
+			RETURN IF(shown > 0, "", COALESCE([Scan gap], "No result for this requirement. Choose one on Findings, then Finding detail."))
+		isHidden
+		lineageTag: 45b9465a-4ab3-5368-a427-abeeb1c3a50b
+
+	/// Where the Fail by scan axis starts: a little below 0, so points at 0 show whole.
+	measure 'Fail axis start' = -0.06 * MAX(1, MAXX(SUMMARIZE(ALLSELECTED(Scans), Scans[TrendSeries], Scans[CollectedUtc]), [Fail count]))
+		isHidden
+		lineageTag: 677c6803-b928-5b97-8f85-e6575f13d83e
+
+	/// Where the Error by scan axis starts: a little below 0, so points at 0 show whole.
+	measure 'Error axis start' = -0.06 * MAX(1, MAXX(SUMMARIZE(ALLSELECTED(Scans), Scans[TrendSeries], Scans[CollectedUtc]), [Error count]))
+		isHidden
+		lineageTag: f4275492-dd69-542f-894b-871900704311
+
+	/// Where the weekly axis starts: a little below 0, so points at 0 show whole.
+	measure 'Fleet axis start' = -0.06 * MAX(1, MAXX(ALLSELECTED(FleetWeek[WeekEnding]), MAX([Fleet fail], [Fleet error])))
+		isHidden
+		lineageTag: 1045ea63-65bc-562e-b2dc-7f796e5fe29c
+
 	/// Results on each machine's latest scan; 0 rather than blank, so every status tile shows.
 	measure 'Result count' = CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE())) + 0
 		formatString: 0
@@ -88,15 +244,21 @@ table Records
 	measure 'Pass rate' =
 			VAR passed = CALCULATE(COUNTROWS(Records), REMOVEFILTERS('Status'), Records[State] = "Pass")
 			VAR judged = CALCULATE(COUNTROWS(Records), REMOVEFILTERS('Status'), Records[State] IN { "Pass", "Fail", "Error" })
-			RETURN DIVIDE(passed, judged)
+			RETURN DIVIDE(passed + 0, judged)
 		formatString: 0.0%
 		lineageTag: 6a2e1e8e-3b29-5e3e-b25c-6e07fa1283d5
 
-	measure 'Fail checks' = CALCULATE(COUNTROWS(Records), Records[State] = "Fail") + 0
+	/// Fail results; 0 for a family with none, and blank when the chart has nothing to show, so only the message is left.
+	measure 'Fail checks' =
+			VAR message = CALCULATE([OverviewByArea empty], ALLSELECTED(Records[Family]))
+			RETURN IF(message = "", CALCULATE(COUNTROWS(Records), Records[State] = "Fail") + 0)
 		formatString: 0
 		lineageTag: d8588e28-d9c1-56f7-b011-91026922b8f9
 
-	measure 'Error checks' = CALCULATE(COUNTROWS(Records), Records[State] = "Error") + 0
+	/// Error results; 0 for a family with none, and blank when the chart has nothing to show, so only the message is left.
+	measure 'Error checks' =
+			VAR message = CALCULATE([OverviewByArea empty], ALLSELECTED(Records[Family]))
+			RETURN IF(message = "", CALCULATE(COUNTROWS(Records), Records[State] = "Error") + 0)
 		formatString: 0
 		lineageTag: 4941578a-e00b-5118-8aaf-5f9671bca8a4
 
@@ -147,7 +309,7 @@ table Records
 			VAR n =
 			    INT(ISFILTERED('Status'[Label])) +
 			    INT(ISFILTERED('Status'[Status])) +
-			    INT(ISFILTERED('Records'[Family])) +
+			    INT(ISFILTERED('Records'[Family]) || ISFILTERED('Records'[FamilyLabel])) +
 			    INT(ISFILTERED('Records'[RequirementLevel])) +
 			    INT(ISFILTERED('Scans'[ComputerName])) +
 			    INT(ISFILTERED('Scans'[ScanDate])) +
@@ -404,6 +566,15 @@ table Records
 
 		annotation SummarizationSetBy = User
 
+	/// The family's code and what it stands for, such as AC - Access Control.
+	column FamilyLabel
+		dataType: string
+		lineageTag: 716db15f-a7e8-5589-a7ad-354d68cb51f9
+		summarizeBy: none
+		sourceColumn: FamilyLabel
+
+		annotation SummarizationSetBy = User
+
 	/// Reference and title, for lists and the grid.
 	column RequirementLabel
 		dataType: string
@@ -422,15 +593,34 @@ table Records
 				    Checked = if Table.IsEmpty(ReportFiles)
 				        then error Error.Record("No scan reports", "No .records.json files in " & ReportFolder & ". Change the ReportFolder parameter.")
 				        else ReportFiles,
-				    Parsed = Table.AddColumn(Checked, "Rows", each let d = Json.Document([Content]) in if d is list then d else {d}),
-				    Rows = Table.ExpandListColumn(Table.SelectColumns(Parsed, {"Rows"}), "Rows"),
+				    Parsed = Table.AddColumn(Checked, "Rows", each let d = Json.Document([Content]) in List.Select(if d is list then d else {d}, each _ is record)),
+				    // Expanding an empty list gives a row of nulls, which shows as (Blank) in the slicers.
+				    WithRows = Table.SelectRows(Table.SelectColumns(Parsed, {"Rows"}), each not List.IsEmpty([Rows])),
+				    Loaded = if Table.IsEmpty(WithRows)
+				        then error Error.Record("No scan results", "The .records.json files in " & ReportFolder & " hold no results. Scan again, or change the ReportFolder parameter.")
+				        else WithRows,
+				    Rows = Table.ExpandListColumn(Loaded, "Rows"),
 				    Fields = Table.ExpandRecordColumn(Rows, "Rows", {"ScanId", "ComputerName", "CollectedUtc", "OSCaption", "OSVersion", "ProductType", "PartOfDomain", "IsElevated", "ToolVersion", "Framework", "FrameworkName", "FrameworkLevel", "CatalogComplete", "PlatformWarning", "Requirement", "Reference", "RequirementLevel", "Family", "Title", "State", "Checks", "Findings", "Evidence", "Note"}),
 				    Typed = Table.TransformColumnTypes(Fields, {{"ScanId", type text}, {"ComputerName", type text}, {"OSCaption", type text}, {"OSVersion", type text}, {"ProductType", Int64.Type}, {"PartOfDomain", type logical}, {"IsElevated", type logical}, {"ToolVersion", type text}, {"Framework", type text}, {"FrameworkName", type text}, {"FrameworkLevel", type text}, {"CatalogComplete", type logical}, {"PlatformWarning", type text}, {"Requirement", type text}, {"Reference", type text}, {"RequirementLevel", type text}, {"Family", type text}, {"Title", type text}, {"State", type text}, {"Checks", type text}, {"Findings", type text}, {"Evidence", type text}, {"Note", type text}}),
 				    Collected = Table.TransformColumns(Typed, {{"CollectedUtc", each DateTimeZone.RemoveZone(DateTimeZone.ToUtc(DateTimeZone.From(_))), type datetime}}),
 				    Keyed = Table.AddColumn(Collected, "ScanKey", each [ScanId] & "|" & [Framework], type text),
-				    Labelled = Table.AddColumn(Keyed, "RequirementLabel", each Text.Combine(List.Select({[Reference], [Title]}, each _ <> null and _ <> ""), " "), type text)
+				    Labelled = Table.AddColumn(Keyed, "RequirementLabel", each Text.Combine(List.Select({[Reference], [Title]}, each _ <> null and _ <> ""), " "), type text),
+				    // What each family code stands for. A family that is already a word, such as Audit, isn't listed and shows as it is.
+				    FamilyNames = [
+				        // CMMC, NIST SP 800-171 and SP 800-53
+				        AC = "Access Control", AT = "Awareness and Training", AU = "Audit and Accountability", CA = "Assessment and Authorization", CM = "Configuration Management", CP = "Contingency Planning", IA = "Identification and Authentication", IR = "Incident Response", MA = "Maintenance", MP = "Media Protection", PE = "Physical and Environmental Protection", PL = "Planning", PM = "Program Management", PS = "Personnel Security", PT = "PII Processing and Transparency", RA = "Risk Assessment", SA = "System and Services Acquisition", SC = "System and Communications Protection", SI = "System and Information Integrity", SR = "Supply Chain Risk Management",
+				        // NIST CSF 2.0
+				        #"GV.OC" = "Organizational Context", #"GV.RM" = "Risk Management Strategy", #"GV.RR" = "Roles, Responsibilities, and Authorities", #"GV.PO" = "Policy", #"GV.OV" = "Oversight", #"GV.SC" = "Cybersecurity Supply Chain Risk Management", #"ID.AM" = "Asset Management", #"ID.RA" = "Risk Assessment", #"ID.IM" = "Improvement", #"PR.AA" = "Identity Management, Authentication, and Access Control", #"PR.AT" = "Awareness and Training", #"PR.DS" = "Data Security", #"PR.PS" = "Platform Security", #"PR.IR" = "Technology Infrastructure Resilience", #"DE.CM" = "Continuous Monitoring", #"DE.AE" = "Adverse Event Analysis", #"RS.MA" = "Incident Management", #"RS.AN" = "Incident Analysis", #"RS.CO" = "Incident Response Reporting and Communication", #"RS.MI" = "Incident Mitigation", #"RC.RP" = "Incident Recovery Plan Execution", #"RC.CO" = "Incident Recovery Communication",
+				        // SOX ITGC
+				        APD = "Access to Programs and Data", CO = "Computer Operations", PC = "Program Changes", PD = "Program Development",
+				        // PCI DSS, named for this project
+				        R01 = "Network Security", R02 = "Secure Settings", R03 = "Stored Account Data", R04 = "Encryption in Transit", R05 = "Anti-malware", R06 = "Patching and Secure Software", R07 = "Least Privilege", R08 = "Accounts and Sign-in", R09 = "Physical Access", R10 = "Logging and Monitoring", R11 = "Security Testing", R12 = "Policies and Programs",
+				        // DISA STIG and CIS Controls
+				        Config = "Configuration", PAW = "Privileged Access Workstation", Rights = "User Rights", SecOpt = "Security Options", Vuln = "Vulnerability Management"
+				    ],
+				    Named = Table.AddColumn(Labelled, "FamilyLabel", each let n = if [Family] = null then null else Record.FieldOrDefault(FamilyNames, [Family], null) in if n = null then [Family] else [Family] & " - " & n, type text)
 				in
-				    Labelled
+				    Named
 
 	annotation PBI_ResultType = Table
 

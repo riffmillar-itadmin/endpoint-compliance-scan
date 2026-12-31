@@ -2,11 +2,11 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.14.0/schema.json",
   "name": "RequirementsState",
   "position": {
-    "x": 1028,
+    "x": 1128,
     "y": 8,
     "z": 4000,
     "height": 64,
-    "width": 236,
+    "width": 136,
     "tabOrder": 4000
   },
   "visual": {

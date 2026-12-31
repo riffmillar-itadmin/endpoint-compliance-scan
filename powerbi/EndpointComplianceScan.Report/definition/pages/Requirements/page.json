@@ -65,5 +65,17 @@
         "isLockedInViewMode": true
       }
     ]
-  }
+  },
+  "visualInteractions": [
+    {
+      "source": "RequirementsFailing",
+      "target": "RequirementsFailingEmpty",
+      "type": "NoFilter"
+    },
+    {
+      "source": "RequirementsGrid",
+      "target": "RequirementsGridEmpty",
+      "type": "NoFilter"
+    }
+  ]
 }

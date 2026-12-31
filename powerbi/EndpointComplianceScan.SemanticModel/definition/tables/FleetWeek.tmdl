@@ -58,7 +58,8 @@ table FleetWeek
 				let
 				    Now = DateTimeZone.RemoveZone(DateTimeZone.UtcNow()),
 				    // The same scans the Trends page shows: the trend window, plus each machine's latest.
-				    Source = Table.SelectRows(Table.SelectColumns(Scans, {"ComputerName", "Framework", "CollectedUtc", "Fail", "Error", "InTrendWindow"}), each [InTrendWindow]),
+				    // Buffered, or every week below reads all the reports again.
+				    Source = Table.Buffer(Table.SelectRows(Table.SelectColumns(Scans, {"ComputerName", "Framework", "CollectedUtc", "Fail", "Error", "InTrendWindow"}), each [InTrendWindow])),
 				    Ends = List.Transform({0..Number.RoundUp(TrendDays / 7)}, each Now - #duration(7 * _, 0, 0, 0)),
 				    // Each machine counts by its latest scan at or before the week's end; weeks with no scan are skipped.
 				    Week = (e as datetime) as nullable table =>

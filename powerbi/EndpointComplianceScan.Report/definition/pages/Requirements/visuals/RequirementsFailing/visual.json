@@ -38,12 +38,12 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Machines failing"
+                  "Property": "Machines to list"
                 }
               },
-              "queryRef": "Records.Machines failing",
-              "nativeQueryRef": "Failing",
-              "displayName": "Failing"
+              "queryRef": "Records.Machines to list",
+              "nativeQueryRef": "Machines",
+              "displayName": "Machines"
             }
           ]
         }
@@ -58,7 +58,7 @@
                     "Entity": "Records"
                   }
                 },
-                "Property": "Machines failing"
+                "Property": "Machines to list"
               }
             },
             "direction": "Descending"
@@ -135,7 +135,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "304D"
+                  "Value": "292D"
                 }
               }
             }
@@ -149,13 +149,13 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "72D"
+                  "Value": "84D"
                 }
               }
             }
           },
           "selector": {
-            "metadata": "Records.Machines failing"
+            "metadata": "Records.Machines to list"
           }
         }
       ]
@@ -173,8 +173,26 @@
             },
             "text": {
               "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Records"
+                    }
+                  },
+                  "Property": "Requirements list title"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "background": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
                 "Literal": {
-                  "Value": "'Most failing'"
+                  "Value": "false"
                 }
               }
             }
