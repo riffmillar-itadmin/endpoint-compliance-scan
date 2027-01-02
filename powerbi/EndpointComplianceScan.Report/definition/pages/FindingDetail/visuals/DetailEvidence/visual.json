@@ -53,11 +53,12 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Checks"
+                  "Property": "ChecksText"
                 }
               },
-              "queryRef": "Records.Checks",
-              "nativeQueryRef": "Checks"
+              "queryRef": "Records.ChecksText",
+              "nativeQueryRef": "Checks",
+              "displayName": "Checks"
             },
             {
               "field": {
@@ -67,11 +68,12 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Findings"
+                  "Property": "FindingsText"
                 }
               },
-              "queryRef": "Records.Findings",
-              "nativeQueryRef": "Findings"
+              "queryRef": "Records.FindingsText",
+              "nativeQueryRef": "Findings",
+              "displayName": "Findings"
             },
             {
               "field": {
@@ -81,11 +83,12 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Evidence"
+                  "Property": "EvidenceText"
                 }
               },
-              "queryRef": "Records.Evidence",
-              "nativeQueryRef": "Evidence"
+              "queryRef": "Records.EvidenceText",
+              "nativeQueryRef": "Evidence",
+              "displayName": "Evidence"
             },
             {
               "field": {
@@ -255,7 +258,7 @@
             }
           },
           "selector": {
-            "metadata": "Records.Checks"
+            "metadata": "Records.ChecksText"
           }
         },
         {
@@ -269,7 +272,7 @@
             }
           },
           "selector": {
-            "metadata": "Records.Findings"
+            "metadata": "Records.FindingsText"
           }
         },
         {
@@ -283,7 +286,7 @@
             }
           },
           "selector": {
-            "metadata": "Records.Evidence"
+            "metadata": "Records.EvidenceText"
           }
         },
         {

@@ -2,10 +2,10 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
   "name": "OverviewNotPassing",
   "position": {
-    "x": 649,
+    "x": 713,
     "y": 488,
     "z": 5100,
-    "width": 614,
+    "width": 550,
     "height": 215,
     "tabOrder": 5100
   },
@@ -53,11 +53,12 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Title"
+                  "Property": "TitleText"
                 }
               },
-              "queryRef": "Records.Title",
-              "nativeQueryRef": "Title"
+              "queryRef": "Records.TitleText",
+              "nativeQueryRef": "Title",
+              "displayName": "Title"
             },
             {
               "field": {
@@ -222,13 +223,13 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "286D"
+                  "Value": "222D"
                 }
               }
             }
           },
           "selector": {
-            "metadata": "Records.Title"
+            "metadata": "Records.TitleText"
           }
         },
         {

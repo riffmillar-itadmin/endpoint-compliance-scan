@@ -1,0 +1,47 @@
+/// Rows for a slicer with radio buttons: the frameworks, and an All row that stands for every one.
+/// A slicer with radio buttons always has one value chosen, so without All it could never show everything.
+table 'Framework choice'
+	isHidden
+	lineageTag: c24e4540-8aa8-5de1-b18b-23cd38c08f6e
+
+	column Choice
+		dataType: string
+		lineageTag: c5f9f44f-f0c4-5cbe-acb2-81c56a0541c5
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Choice]
+		sortByColumn: Order
+
+		annotation SummarizationSetBy = Automatic
+
+	column Order
+		dataType: string
+		isHidden
+		lineageTag: a096341d-0d91-53b9-8493-fb5ed38daed9
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Order]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Value
+		dataType: string
+		isHidden
+		lineageTag: acafd95d-7cea-580c-a7ae-d54d23b42223
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Value]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Framework choice' = calculated
+		mode: import
+		source =
+				VAR each_one = DISTINCT(SELECTCOLUMNS(Frameworks, "Name", Frameworks[FrameworkName], "Key", Frameworks[Framework], "Position", Frameworks[FrameworkName]))
+				RETURN UNION(
+					SELECTCOLUMNS(each_one, "Choice", "All", "Order", "0", "Value", [Key]),
+					SELECTCOLUMNS(each_one, "Choice", [Name], "Order", "1" & [Position], "Value", [Key])
+				)
+
+	annotation PBI_Id = bd974f1d0c255a3ea40553c11fe641db
+

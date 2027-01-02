@@ -13,3 +13,24 @@ relationship 26d92555-4fd2-50ff-ab80-8adcc3ddf27a
 relationship 6685b9be-7333-5b5c-821e-c4d89ed9b78f
 	fromColumn: Records.State
 	toColumn: Status.Status
+
+relationship 800580ec-24d4-5ea1-ba01-5f67d72963f0
+	toCardinality: many
+	fromColumn: Frameworks.Framework
+	toColumn: 'Framework choice'.Value
+
+relationship e10859c6-08a9-58cc-a455-7be01f457b60
+	toCardinality: many
+	fromColumn: Records.FamilyLabel
+	toColumn: 'Family choice'.Value
+
+relationship 57039dbb-14d1-5780-a8cd-a380d312891c
+	toCardinality: many
+	fromColumn: Records.State
+	toColumn: 'State choice'.Value
+
+relationship 7a956be2-d63b-52e8-9e01-8f781b9a1b9f
+	toCardinality: many
+	fromColumn: Scans.ComputerName
+	toColumn: 'Machine choice'.Value
+

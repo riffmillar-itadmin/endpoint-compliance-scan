@@ -19,7 +19,7 @@
         # ---- Access Control (AC) ----
         @{ Id = '3.1.1';  Family = 'AC'; Level = 'L1'; Title = 'Limit system access to authorized users, processes and devices'
            Checks = @('AC-GuestDisabled', 'AC-NoPasswordNotRequired')
-           Note = 'Endpoint shows local accounts only; domain accounts and the list of authorized users are reviewed separately.' }
+           Note = 'Shows local accounts, or on a domain controller the domain Guest account and accounts that need no password. Other domain accounts and the list of authorized users are reviewed separately.' }
         @{ Id = '3.1.2';  Family = 'AC'; Level = 'L1'; Title = 'Limit system access to permitted transactions and functions'
            Checks = @('AC-UacEnabled')
            Note = 'Role definitions and rights assignments are reviewed in the access control policy.' }

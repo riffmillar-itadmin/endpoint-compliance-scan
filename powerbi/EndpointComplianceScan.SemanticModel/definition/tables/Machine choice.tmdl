@@ -1,0 +1,47 @@
+/// Rows for a slicer with radio buttons: the machines, and an All row that stands for every one.
+/// A slicer with radio buttons always has one value chosen, so without All it could never show everything.
+table 'Machine choice'
+	isHidden
+	lineageTag: 3169d7bf-f61c-5972-9a9f-f2944513d045
+
+	column Choice
+		dataType: string
+		lineageTag: 279f7a04-fced-5ab6-affc-c9812c9de7bf
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Choice]
+		sortByColumn: Order
+
+		annotation SummarizationSetBy = Automatic
+
+	column Order
+		dataType: string
+		isHidden
+		lineageTag: d3546fae-12c0-5643-8d1c-efea27836da5
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Order]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Value
+		dataType: string
+		isHidden
+		lineageTag: 9b02b5b0-99b0-5dbc-b14e-888644a9d4d6
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Value]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Machine choice' = calculated
+		mode: import
+		source =
+				VAR each_one = DISTINCT(SELECTCOLUMNS(Scans, "Name", Scans[ComputerName], "Key", Scans[ComputerName], "Position", Scans[ComputerName]))
+				RETURN UNION(
+					SELECTCOLUMNS(each_one, "Choice", "All", "Order", "0", "Value", [Key]),
+					SELECTCOLUMNS(each_one, "Choice", [Name], "Order", "1" & [Position], "Value", [Key])
+				)
+
+	annotation PBI_Id = 0b1e59fcb1935f2ea91b235e31f6db1f
+

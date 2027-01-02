@@ -312,7 +312,7 @@ checked locally:
 | `ExitCode` | As above: 0, 1 or 2. |
 | `Destination` | The folder the reports went to: the share, or the fallback folder. |
 | `Delivered`, `Pending`, `Removed` | Waiting report files moved to the share, still waiting, and removed after `-KeepDays`. |
-| `Message` | The error, when the run couldn't finish. |
+| `Message` | Why the reports are waiting, a waiting file that wasn't delivered and why, a part of the scan that took a minute or more, or the error when the run couldn't finish. Empty when there is nothing to say. |
 
 Rows older than a year are dropped. The task's own history in Task Scheduler
 shows the exit code too, as Last Run Result.
@@ -327,11 +327,12 @@ group names with your own):
 
 ```powershell
 New-Item -ItemType Directory -Path D:\Scans
-New-SmbShare -Name scans -Path D:\Scans -ChangeAccess 'WESTMARK\Domain Computers' -ReadAccess 'WESTMARK\Compliance Readers' -FullAccess 'BUILTIN\Administrators'
+New-SmbShare -Name scans -Path D:\Scans -ChangeAccess 'WESTMARK\Domain Computers', 'WESTMARK\Domain Controllers' -ReadAccess 'WESTMARK\Compliance Readers' -FullAccess 'BUILTIN\Administrators'
 
 # Machines may create files in the folder but not list it. Each machine's own
 # files are its to replace or delete (CREATOR OWNER). Readers read everything.
-icacls D:\Scans /inheritance:r /grant:r 'BUILTIN\Administrators:(OI)(CI)F' 'NT AUTHORITY\SYSTEM:(OI)(CI)F' 'WESTMARK\Compliance Readers:(OI)(CI)RX' 'WESTMARK\Domain Computers:(X,RA,REA,RC,WD)' 'CREATOR OWNER:(OI)(IO)M'
+# A domain controller isn't in Domain Computers, so its group is named too.
+icacls D:\Scans /inheritance:r /grant:r 'BUILTIN\Administrators:(OI)(CI)F' 'NT AUTHORITY\SYSTEM:(OI)(CI)F' 'WESTMARK\Compliance Readers:(OI)(CI)RX' 'WESTMARK\Domain Computers:(X,RA,REA,RC,WD)' 'WESTMARK\Domain Controllers:(X,RA,REA,RC,WD)' 'CREATOR OWNER:(OI)(IO)M'
 ```
 
 Try it with one machine before the fleet: register the task, run
@@ -401,10 +402,11 @@ Framework slicer.
   a button; a click is enough in the service). Slicers for scan date, machine,
   framework, family, level and state sit under the title band; the Family
   slicer names each code, such as `AC - Access Control`. Each page keeps
-  its own choices. Below: the pass rate by scan date (Pass out of Pass, Fail and
-  Error, across every scan, not only the latest), Fail and Error by family, a
-  table of every machine with its age, level, Fail and Error counts and flags
-  (Stale, Not elevated, Platform warning), and the requirements not passing.
+  its own choices. Below: the pass rate at each scan (Pass out of Pass, Fail and
+  Error, with every machine counted by its latest scan until then), Fail and Error by family, a
+  table of every machine with its latest scan, level, Fail, Error and Pass counts and flags
+  (Stale, Not elevated, Platform warning for a STIG written for another Windows,
+  or None), and the requirements not passing.
   Choose another state, such as Manual, and the family chart and the
   requirements list show that state instead. The pass rate always shows the
   whole trend: clicking a row, a bar or a point doesn't change it, but the
@@ -419,18 +421,21 @@ Framework slicer.
   requirement's evidence, findings and notes on each machine's latest scan, and
   its state in every scan. Select a scan there to see that scan's evidence, and
   select it again to go back to the latest.
-- **Trends.** Fail and Error for each scan in the trend window, a line per
+- **Trends.** One framework at a time, chosen in its slicer, because counts from
+  different frameworks don't add up. Fail and Error for each scan in the trend window, a line per
   machine, and a week-by-week line for all machines that counts each machine by
   its latest scan at the end of the week. A machine's line breaks where its
   level or requirement list changed, because the counts don't compare across
-  that, and the Scans table marks each scan's comparability.
+  that, and the Scans table marks each scan's comparability. The Machine slicer
+  shows one machine, or All.
 - **Requirements.** The latest scans as a grid of requirements by machine (F
   Fail, E Error, A Accepted, S Skipped, M Manual, P Pass, and a dash for N/A), with the most
-  failing requirements beside it. Family and State slicers narrow both; choose a
-  state, such as Manual, and the list shows the requirements in that state.
+  failing requirements beside it. The Framework, Family and State slicers narrow both, one
+  choice each or All; choose a state, such as Manual, and the list shows the
+  requirements in that state. To combine states or families, use Findings.
 - **Machine detail.** Select a machine in Overview's Machines table and choose
-  **Machine detail ›**. It names the machine and lists the machine's requirements with findings, evidence and
-  notes.
+  **Machine detail ›**. It names the machine and lists its requirements, for every framework on its
+  latest scans, with findings, evidence and notes.
 
 An empty table or chart says why: no reports loaded, nothing that matches the
 filters, nothing to judge, or no Fail or Error. When it says there are none and
@@ -600,7 +605,9 @@ a domain.
 
 The password checks read the local account policy. On a domain-joined machine,
 domain accounts follow the domain password policy, which is assessed on the
-domain controllers.
+domain controllers. A domain controller has no local accounts, so there the Guest
+and no-password checks read the domain's: its Guest account, and enabled users
+flagged as needing no password.
 
 ## Thresholds
 
@@ -794,6 +801,7 @@ and I decide what ships.
 
 | Version | Date | Changes |
 | --- | --- | --- |
+| 1.3.6 | 2027-01-01 | Fixes from lab runs on Windows 11 and Windows Server 2025. **Slow scans:** on a domain member whose domain controller didn't answer, a scan took over 10 minutes instead of one, because Windows was asked about each local group's domain members over the network; 1.3.4 and earlier then left those members out. Groups are now read without that, and the scan times each part and names any that took a minute or more. **Domain controllers:** the Guest and no-password checks (CMMC 3.1.1 and 3.5.2, and the same checks in the other frameworks) read the domain's accounts there. They were NotApplicable, so 3.5.2 passed on its other check alone, and an enabled account with no password required went unreported. A domain controller's snapshot from 1.3.5 or earlier reports them Skipped: scan it again. Active Directory Domain STIG V-269097 (Kerberos auditing) is NotApplicable on a machine that isn't a domain controller; it failed there. **Run log:** `Message` says why reports are waiting and which waiting file wasn't delivered; it was empty. **Standard accounts:** one refused WMI over remote PowerShell gets a message saying what was refused and what to do, not only "Access denied". Dates in evidence say UTC, and of several updates installed the same day the highest KB number is named. The share recipe in this README also names Domain Controllers, whose reports it kept out. **Power BI template:** the pass rate has a point for every scan, not one for each day, with every machine counted by its latest scan until then; scan times show seconds; the family chart lists only families of the frameworks shown; the weekly chart is labelled with dates; a chart with only zeros doesn't run below 0; Trends shows one framework at a time, since counts from different ones don't add up; Overview's Machines table has a Pass column; Machine detail shows every framework the machine was scanned for, not only the one in the row it was opened from; it and Finding detail ask for a choice instead of showing totals for everything, and Finding detail counts machines, not results; and long names wrap between their parts. The slicers on Requirements and Trends have radio buttons, with an All row where everything can be shown; the Machines table has room for framework names and levels, and its Flags column says None when there is nothing to flag. Snapshot schema 8; schemas 5 to 7 are still read. |
 | 1.3.5 | 2026-12-31 | Fixes checks that could pass wrongly. The scan left out members of local groups that Windows can't name, such as the Microsoft Entra roles in Administrators on an Entra-joined PC, or a deleted account. The administrators count (CMMC 3.1.5, SOX-ITGC APD-04, Windows 11 STIG V-253269, and the same check in the other frameworks) could pass over its limit, PAW STIG V-243463 could call a group empty that wasn't, and V-243462 listed too few. Every member is now listed and counted, by SID when it has no name. When Windows doesn't give the full list, these checks are Skipped instead of passing, and so they are for a snapshot saved by 1.3.4 or earlier: scan those machines again. A STIG rule that DISA waives when another rule is met is now Skipped, not Fail, when that other rule couldn't be read, such as the SMB1 registry settings in the Windows 11 and Windows Server STIGs without elevation. Snapshot schema 7; schemas 5 and 6 are still read. |
 | 1.3.4 | 2026-12-30 | Power BI template fixes. A status tile keeps its colour and dark text while it is chosen, pointed at or pressed; it took the theme's colours, which were hard to read in the dark theme. An empty table or chart says why it's empty: no reports loaded, nothing that matches the filters, nothing to judge, or no Fail or Error, with the number of machines scanned without elevation. A scan where nothing passed shows as 0% on the pass rate instead of being left out, and points at 0 on every line chart show whole. Clicking a row on Overview or Findings filters the family charts instead of dimming them, and clicking a family bar on Overview no longer filters the page, since Reset filters couldn't clear it. The slicers and status tiles on Overview and Findings are no longer linked, so a choice on one page leaves the other alone. The list on Requirements follows the State slicer; it listed only Fail and Error, and went empty without a message for most other states. The Family slicers name each code, such as AC - Access Control. The flags in Overview's Machines table no longer break in the middle of a word. A refresh no longer reads the reports again for every week on Trends, and a report file with no records adds no (Blank) entry to the slicers; when no file has records, the refresh says so. No scan changes. |
 | 1.3.3 | 2026-12-28 | Power BI template fixes. The status tiles count each machine's latest scan; they counted every scan in the folder, so a machine scanned six times counted six times. Choosing any status now fills the lists and charts on Overview and Findings, which showed only Fail and Error and went empty for the rest. Clicking a point on the pass rate no longer filters the page, and clicking a row or bar no longer cuts the pass rate down to the latest scans; the slicers still narrow it. Finding detail's history shows every scan, not only the latest, and choosing a scan there shows its evidence. Table columns fit their cards and wrap instead of scrolling sideways, and Overview's Machines table names each framework by its short ID, such as `CMMC`, and gives the date of the scan without the time. The counts on the family bars are white, at least 4.5:1 on every status colour. README: a new Overview screenshot. No scan changes. |

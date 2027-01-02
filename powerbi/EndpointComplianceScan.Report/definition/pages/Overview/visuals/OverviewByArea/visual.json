@@ -2,10 +2,10 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
   "name": "OverviewByArea",
   "position": {
-    "x": 648,
+    "x": 712,
     "y": 228,
     "z": 4100,
-    "width": 616,
+    "width": 552,
     "height": 192,
     "tabOrder": 4100
   },
@@ -48,7 +48,7 @@
               },
               "queryRef": "Records.Fail checks",
               "nativeQueryRef": "Fail checks",
-              "displayName": "\u2715 Fail"
+              "displayName": "✕ Fail"
             },
             {
               "field": {
@@ -77,8 +77,8 @@
                 }
               },
               "queryRef": "Records.Pass checks if chosen",
-              "nativeQueryRef": "\u2713 Pass",
-              "displayName": "\u2713 Pass"
+              "nativeQueryRef": "✓ Pass",
+              "displayName": "✓ Pass"
             },
             {
               "field": {
@@ -92,8 +92,8 @@
                 }
               },
               "queryRef": "Records.Skipped checks if chosen",
-              "nativeQueryRef": "\u25cb Skipped",
-              "displayName": "\u25cb Skipped"
+              "nativeQueryRef": "○ Skipped",
+              "displayName": "○ Skipped"
             },
             {
               "field": {
@@ -107,8 +107,8 @@
                 }
               },
               "queryRef": "Records.Accepted checks if chosen",
-              "nativeQueryRef": "\u25c7 Accepted",
-              "displayName": "\u25c7 Accepted"
+              "nativeQueryRef": "◇ Accepted",
+              "displayName": "◇ Accepted"
             },
             {
               "field": {
@@ -122,8 +122,8 @@
                 }
               },
               "queryRef": "Records.Manual checks if chosen",
-              "nativeQueryRef": "\u270e Manual",
-              "displayName": "\u270e Manual"
+              "nativeQueryRef": "✎ Manual",
+              "displayName": "✎ Manual"
             },
             {
               "field": {
@@ -137,8 +137,8 @@
                 }
               },
               "queryRef": "Records.N/A checks if chosen",
-              "nativeQueryRef": "\u2013 N/A",
-              "displayName": "\u2013 N/A"
+              "nativeQueryRef": "– N/A",
+              "displayName": "– N/A"
             }
           ]
         }

@@ -152,10 +152,11 @@ Describe 'Power BI project files' {
     It 'relates columns that exist' {
         $tables = @(Get-ModelTable)
         $text = [IO.File]::ReadAllText((Join-Path $Model 'relationships.tmdl'))
-        $ends = @([regex]::Matches($text, '(?m)^\t(?:fromColumn|toColumn): (\w+)\.(.+)$'))
-        $ends.Count | Should -Be 8
+        $ends = @([regex]::Matches($text, '(?m)^\t(?:fromColumn|toColumn): (''[^'']+''|\w+)\.(.+)$'))
+        $ends.Count | Should -Be (2 * [regex]::Matches($text, '(?m)^relationship ').Count)
+        $ends.Count | Should -BeGreaterOrEqual 16
         foreach ($e in $ends) {
-            $t = $tables | Where-Object Name -eq $e.Groups[1].Value
+            $t = $tables | Where-Object Name -eq (ConvertFrom-TmdlName $e.Groups[1].Value)
             $t | Should -Not -BeNullOrEmpty -Because $e.Value
             $t.Columns | Should -Contain (ConvertFrom-TmdlName $e.Groups[2].Value) -Because $e.Value
         }
@@ -292,6 +293,103 @@ Describe 'Power BI privacy' {
         foreach ($p in '**/.pbi/localSettings.json', '**/.pbi/cache.abf', '*.pbix', '*.pbit') {
             $ignore | Should -Contain $p
         }
+    }
+}
+
+Describe 'Power BI template after the lab run of 1.3.5' {
+    BeforeAll {
+        $script:RecordsText = [IO.File]::ReadAllText((Join-Path $Model 'tables/Records.tmdl')) -replace "`r`n", "`n"
+        $script:LabVisual = @{}
+        Get-ChildItem -LiteralPath (Join-Path $Report 'pages') -Recurse -Filter 'visual.json' | ForEach-Object {
+            $doc = Read-JsonFile $_.FullName
+            $script:LabVisual[$doc.name] = $doc
+        }
+        function Get-ShownField {
+            # The queryRef of every field a visual shows.
+            param([string]$Name)
+            @($LabVisual[$Name].visual.query.queryState.PSObject.Properties | ForEach-Object { $_.Value.projections } | ForEach-Object queryRef)
+        }
+        function Get-MeasureText {
+            param([string]$Name)
+            [regex]::Match($RecordsText, "(?ms)^\tmeasure '$([regex]::Escape($Name))' =.*?lineageTag").Value
+        }
+    }
+
+    It 'plots the pass rate at each scan (regression: every scan of a day was one point)' {
+        $fields = Get-ShownField 'OverviewPassRate'
+        $fields | Should -Contain 'Scans.CollectedUtc'
+        $fields | Should -Contain 'Records.Pass rate at scan'
+        $m = Get-MeasureText 'Pass rate at scan'
+        $m | Should -Match 'Scans\[CollectedUtc\] <= t'
+        $m | Should -Match 'TREATAS\(latest, Scans\[ComputerName\], Scans\[Framework\], Scans\[CollectedUtc\]\)'
+    }
+
+    It 'shows scan times to the second in <_> (regression: two scans in a minute looked like one)' -ForEach @('Scans', 'Records') {
+        $text = [IO.File]::ReadAllText((Join-Path $Model "tables/$_.tmdl"))
+        $text | Should -Match 'formatString: yyyy-mm-dd hh:nn:ss\r?\n'
+        $text | Should -Not -Match 'formatString: yyyy-mm-dd hh:nn\r?\n'
+    }
+
+    It 'leaves a family out of the chart when no scan shown has it (regression: every framework''s families were listed)' -ForEach @('Fail checks', 'Error checks') {
+        $m = Get-MeasureText $_
+        $m | Should -Match "present = CALCULATE\(COUNTROWS\(Records\), REMOVEFILTERS\('Status'\)\)"
+        $m | Should -Match 'present > 0'
+    }
+
+    It 'labels the weekly chart with dates (regression: it showed a time of day)' {
+        $LabVisual['TrendsFleet'].visual.objects.categoryAxis[0].properties.axisType.expr.Literal.Value | Should -Be "'Categorical'"
+        $text = [IO.File]::ReadAllText((Join-Path $Model 'tables/FleetWeek.tmdl'))
+        $text | Should -Match '"WeekEnding", each Date\.From\(e\), type date'
+        $text | Should -Match '\{"WeekEnding", type date\}'
+    }
+
+    It 'ends the axis of <_> at 1 or more (regression: with only 0s it ran down to -0.06)' -ForEach @('TrendsFail', 'TrendsError', 'TrendsFleet') {
+        $end = $LabVisual[$_].visual.objects.valueAxis[0].properties.end.expr.Measure.Property
+        $end | Should -Not -BeNullOrEmpty
+        Get-MeasureText $end | Should -Match '= 1\.06 \* MAX\(1, '
+    }
+
+    It 'has a Pass column in the Machines table' {
+        Get-ShownField 'OverviewHosts' | Should -Contain 'Scans.Pass'
+    }
+
+    It 'counts one framework at a time on Trends (regression: every framework in a scan was added up)' {
+        $select = $LabVisual['TrendsFramework'].visual.objects.selection[0].properties
+        $select.singleSelect.expr.Literal.Value | Should -Be 'true'
+        $select.strictSingleSelect.expr.Literal.Value | Should -Be 'true'
+        foreach ($name in 'Fail by scan', 'Error by scan', 'Fail by week', 'Error by week', 'TrendsFail empty', 'TrendsError empty', 'TrendsFleet empty') {
+            Get-MeasureText $name | Should -Match 'COUNTROWS\(ALLSELECTED\(Frameworks\[FrameworkName\]\)\) = 1' -Because $name
+        }
+        Get-ShownField 'TrendsFail' | Should -Contain 'Records.Fail by scan'
+        Get-ShownField 'TrendsError' | Should -Contain 'Records.Error by scan'
+        Get-ShownField 'TrendsFleet' | Should -Contain 'Records.Fail by week'
+    }
+
+    It 'asks for a machine or a requirement until one is chosen (regression: the detail pages added up everything)' {
+        foreach ($state in 'Fail', 'Error', 'Manual', 'Pass') {
+            Get-ShownField "Detail$state" | Should -Be "Records.Machine $state"
+            Get-MeasureText "Machine $state" | Should -Match 'ALLSELECTED\(Scans\[ComputerName\]\)\) = 1'
+        }
+        $LabVisual['DetailRequirements'].filterConfig.filters.name | Should -Contain 'MachineChosen'
+        Get-MeasureText 'DetailRequirements empty' | Should -Match 'Choose a machine'
+        foreach ($name in 'In evidence', 'First open', 'Finding chosen', 'Finding machines failing', 'Finding machines checked', 'DetailEvidence empty', 'DetailHistory empty') {
+            Get-MeasureText $name | Should -Match 'ALLSELECTED\(Records\[Reference\]\)\) = 1' -Because $name
+        }
+        Get-MeasureText 'DetailEvidence empty' | Should -Match 'Choose a requirement'
+    }
+
+    It 'counts machines, not results, on Finding detail (regression: Machines checked said 1K for 3 machines)' {
+        $fields = Get-ShownField 'DetailFacts'
+        foreach ($name in 'Finding machines failing', 'Finding machines checked') {
+            $fields | Should -Contain "Records.$name"
+            Get-MeasureText $name | Should -Match 'DISTINCTCOUNT\(Scans\[ComputerName\]\)'
+        }
+    }
+
+    It 'shows long text with break places in <_> (regression: names broke in the middle of a word)' -ForEach @('FindingsTable', 'OverviewNotPassing', 'DetailEvidence', 'DetailHistory', 'DetailRequirements') {
+        $plain = @(Get-ShownField $_ | Where-Object { $_ -in 'Records.Title', 'Records.Checks', 'Records.Findings', 'Records.Evidence' })
+        $plain | Should -BeNullOrEmpty
+        @(Get-ShownField $_ | Where-Object { $_ -match '^Records\.(Title|Checks|Findings|Evidence)Text$' }).Count | Should -BeGreaterThan 0
     }
 }
 
@@ -616,14 +714,18 @@ Describe 'Power BI design' {
         $doc.visual.query.sortDefinition.sort[0].field.Measure.Property | Should -Be 'Machines to list'
         $doc.visual.visualContainerObjects.title[0].properties.text.expr.Measure.Property | Should -Be 'Requirements list title'
         $records = [IO.File]::ReadAllText((Join-Path $Model 'tables/Records.tmdl'))
-        $records | Should -Match "measure 'Machines to list' =\s+VAR chosen = ISFILTERED\(Records\[State\]\)\s+RETURN IF\(chosen, DISTINCTCOUNT\(Records\[ScanKey\]\)"
+        $records | Should -Match "measure 'Machines to list' =\s+VAR chosen = ISFILTERED\(Records\[State\]\) \|\| SELECTEDVALUE\('State choice'\[Choice\], `"All`"\) <> `"All`"\s+RETURN IF\(chosen, DISTINCTCOUNT\(Records\[ScanKey\]\)"
         $records | Should -Match "measure 'RequirementsFailing empty' =\s+VAR shown = \[Machines to list\]"
     }
 
     It 'names every family code the catalogs use, for the Family slicers' {
         $slicers = @($DesignVisuals | ForEach-Object Doc | Where-Object { $_.name -in 'RequirementsFamily', 'OverviewAreaSlicer', 'FindingsAreaSlicer' })
         $slicers | Should -HaveCount 3
-        foreach ($s in $slicers) { $s.visual.query.queryState.Values.projections[0].queryRef | Should -Be 'Records.FamilyLabel' -Because $s.name }
+        foreach ($s in $slicers) {
+            $shown = if ($s.name -eq 'RequirementsFamily') { 'Family choice.Choice' } else { 'Records.FamilyLabel' }
+            $s.visual.query.queryState.Values.projections[0].queryRef | Should -Be $shown -Because $s.name
+        }
+        [IO.File]::ReadAllText((Join-Path $Model 'tables/Family choice.tmdl')) | Should -Match 'Records\[FamilyLabel\]'
         $records = [IO.File]::ReadAllText((Join-Path $Model 'tables/Records.tmdl'))
         $block = [regex]::Match($records, '(?s)FamilyNames = \[\r?\n(.*?)\r?\n\s*\],').Groups[1].Value
         $named = @([regex]::Matches($block, '(?:#"([^"]+)"|\b(\w+)) = "[^"]+"') | ForEach-Object { $_.Groups[1].Value + $_.Groups[2].Value })
@@ -650,6 +752,53 @@ Describe 'Power BI design' {
         }
     }
 
+    It 'shows <Name> as radio buttons, opening on All' -ForEach @(
+        @{ Name = 'RequirementsFramework'; Table = 'Framework choice'; Filters = 'Frameworks.Framework' }
+        @{ Name = 'RequirementsFamily'; Table = 'Family choice'; Filters = 'Records.FamilyLabel' }
+        @{ Name = 'RequirementsState'; Table = 'State choice'; Filters = 'Records.State' }
+        @{ Name = 'TrendsMachine'; Table = 'Machine choice'; Filters = 'Scans.ComputerName' }
+    ) {
+        $doc = @($DesignVisuals | Where-Object { $_.Doc.name -eq $Name })[0].Doc
+        $select = $doc.visual.objects.selection[0].properties
+        $select.singleSelect.expr.Literal.Value | Should -Be 'true'
+        $select.strictSingleSelect.expr.Literal.Value | Should -Be 'true'
+        # A radio slicer always keeps one value, so without All it could never show everything.
+        $doc.visual.query.queryState.Values.projections[0].queryRef | Should -Be "$Table.Choice"
+        $start = $doc.visual.objects.general[0].properties.filter.filter
+        $start.From[0].Entity | Should -Be $Table
+        $start.Where[0].Condition.In.Values[0][0].Literal.Value | Should -Be "'All'"
+        $doc.filterConfig.filters[0].field.Measure.Property | Should -Be 'Choice has results'
+        $text = [IO.File]::ReadAllText((Join-Path $Model "tables/$Table.tmdl"))
+        $text | Should -Match 'SELECTCOLUMNS\(each_one, "Choice", "All", "Order", "0", "Value", \[Key\]\)'
+        $text | Should -Match '(?m)^\tcolumn Choice\r?$[\s\S]*?sortByColumn: Order'
+        # VALUES and ALL here would make the relationship circular.
+        $text | Should -Not -Match '\b(VALUES|ALL)\('
+        $links = [IO.File]::ReadAllText((Join-Path $Model 'relationships.tmdl')) -replace '\r', ''
+        $links | Should -Match "toCardinality: many\n\tfromColumn: $([regex]::Escape($Filters))\n\ttoColumn: '$Table'\.Value\n"
+    }
+
+    It 'keeps family names, levels and framework names whole (regression: Directory and CAT III broke inside a word)' {
+        $width = { param($Visual, $Column)
+            $doc = @($DesignVisuals | Where-Object { $_.Doc.name -eq $Visual })[0].Doc
+            $set = @($doc.visual.objects.columnWidth | Where-Object { $_.selector.metadata -eq $Column })
+            $set.Count | Should -Be 1 -Because "$Visual $Column"
+            [double]($set[0].properties.value.expr.Literal.Value -replace 'D$')
+        }
+        # The longest family is Documentation, the longest level Moderate.
+        & $width 'FindingsTable' 'Records.Family' | Should -BeGreaterOrEqual 100
+        & $width 'FindingsTable' 'Records.RequirementLevel' | Should -BeGreaterOrEqual 66
+        & $width 'OverviewHosts' 'Scans.Level' | Should -BeGreaterOrEqual 66
+        & $width 'OverviewHosts' 'Scans.Framework' | Should -BeGreaterOrEqual 118
+        # A date breaks at its hyphens; 82 px was too narrow for 2026-10-28.
+        & $width 'OverviewHosts' 'Scans.ScanDate' | Should -BeGreaterOrEqual 90
+    }
+
+    It 'says None in Flags when there is nothing to flag (regression: a blank column looked broken)' {
+        [IO.File]::ReadAllText((Join-Path $Model 'tables/Scans.tmdl')) | Should -Match 'if f = "" then "None" else f, type text\)'
+        $frame = @($DesignVisuals | Where-Object { $_.Doc.name -eq 'OverviewHostsFrame' })[0].Doc
+        $frame.visual.visualContainerObjects.subTitle[0].properties.text.expr.Literal.Value | Should -Match 'Flags: '
+    }
+
     It 'keeps Flags wide enough for its longest word (regression: elevated broke after elevate)' {
         $hosts = ($DesignVisuals | Where-Object { $_.Doc.name -eq 'OverviewHosts' }).Doc
         $flags = @($hosts.visual.objects.columnWidth | Where-Object { $_.selector.metadata -eq 'Scans.Flags' })
@@ -673,6 +822,12 @@ Describe 'Power BI design' {
             $values.Count | Should -Be 2
             foreach ($value in $values) { $value | Should -Be ("'{0} Fail'" -f [char]0x2715) }
         }
+    }
+
+    It 'opens <_> with only the choice made, not the other filters of the row (regression: Machine detail listed one framework)' -ForEach @('MachineDetail', 'FindingDetail') {
+        $binding = (Read-JsonFile (Join-Path $Report "pages/$_/page.json")).pageBinding
+        $binding.acceptsFilterContext | Should -Be 'None'
+        @($binding.parameters).Count | Should -Be 1
     }
 
     It 'drills through to Finding detail by the requirement, from a button and from the tables' {
@@ -774,7 +929,9 @@ Describe 'Power BI design' {
         $detail = Read-JsonFile (Join-Path $Report 'pages/FindingDetail/page.json')
         $detail.pageBinding.acceptsFilterContext | Should -Be 'None'
         $history = @($DesignVisuals | Where-Object { $_.Doc.name -eq 'DetailHistory' })[0].Doc
-        $history.PSObject.Properties['filterConfig'] | Should -BeNullOrEmpty
+        # Its only filter asks for one requirement; none picks the latest scan.
+        @($history.filterConfig.filters | ForEach-Object name) | Should -Be 'HistoryChosen'
+        $history.filterConfig | ConvertTo-Json -Depth 30 | Should -Not -Match 'IsLatest'
     }
 
     It 'shows the evidence of the scan chosen in the history on Finding detail (regression: choosing an older scan emptied the evidence and the facts)' {

@@ -58,13 +58,13 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "Scans"
+                      "Entity": "Records"
                     }
                   },
-                  "Property": "Error count"
+                  "Property": "Error by scan"
                 }
               },
-              "queryRef": "Scans.Error count",
+              "queryRef": "Records.Error by scan",
               "nativeQueryRef": "Error",
               "displayName": "Error"
             }
@@ -98,6 +98,18 @@
                     }
                   },
                   "Property": "Error axis start"
+                }
+              }
+            },
+            "end": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Records"
+                    }
+                  },
+                  "Property": "Error axis end"
                 }
               }
             }

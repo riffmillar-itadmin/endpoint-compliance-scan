@@ -1,0 +1,47 @@
+/// Rows for a slicer with radio buttons: the result states, and an All row that stands for every one.
+/// A slicer with radio buttons always has one value chosen, so without All it could never show everything.
+table 'State choice'
+	isHidden
+	lineageTag: b474a2d2-a89e-5d89-9dc2-25b84821de61
+
+	column Choice
+		dataType: string
+		lineageTag: ff5ec98d-6d79-50e1-a4aa-5dc906b8e9c5
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Choice]
+		sortByColumn: Order
+
+		annotation SummarizationSetBy = Automatic
+
+	column Order
+		dataType: string
+		isHidden
+		lineageTag: 497633a6-d725-5333-9443-cfc3c8733f2f
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Order]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Value
+		dataType: string
+		isHidden
+		lineageTag: 4d94b098-86a4-5f66-abca-14f1265f239d
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Value]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'State choice' = calculated
+		mode: import
+		source =
+				VAR each_one = SELECTCOLUMNS('Status', "Name", 'Status'[Label], "Key", 'Status'[Status], "Position", FORMAT('Status'[Sort], "00"))
+				RETURN UNION(
+					SELECTCOLUMNS(each_one, "Choice", "All", "Order", "0", "Value", [Key]),
+					SELECTCOLUMNS(each_one, "Choice", [Name], "Order", "1" & [Position], "Value", [Key])
+				)
+
+	annotation PBI_Id = 88a086dddf2251ceb8181bb7abcd55f2
+

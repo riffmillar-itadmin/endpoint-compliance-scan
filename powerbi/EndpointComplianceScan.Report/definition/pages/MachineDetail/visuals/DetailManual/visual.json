@@ -20,13 +20,13 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "Scans"
+                      "Entity": "Records"
                     }
                   },
-                  "Property": "Manual count"
+                  "Property": "Machine Manual"
                 }
               },
-              "queryRef": "Scans.Manual count",
+              "queryRef": "Records.Machine Manual",
               "nativeQueryRef": "Manual",
               "displayName": "\u270e Manual"
             }

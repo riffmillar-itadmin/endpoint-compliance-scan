@@ -5,7 +5,7 @@
     "x": 16,
     "y": 432,
     "z": 4950,
-    "width": 620,
+    "width": 684,
     "height": 272,
     "tabOrder": 4950
   },
@@ -135,7 +135,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Select a machine, then Machine detail \u203a'"
+                  "Value": "'Select a machine, then Machine detail ›. Flags: stale, not elevated, or a STIG for another platform'"
                 }
               }
             }

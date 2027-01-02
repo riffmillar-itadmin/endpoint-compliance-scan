@@ -1,0 +1,47 @@
+/// Rows for a slicer with radio buttons: the families, and an All row that stands for every one.
+/// A slicer with radio buttons always has one value chosen, so without All it could never show everything.
+table 'Family choice'
+	isHidden
+	lineageTag: b45ede70-5210-537f-be7d-ba15bd85bd6b
+
+	column Choice
+		dataType: string
+		lineageTag: ce7df8bb-3097-5d9e-b0a7-75eb39be7014
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Choice]
+		sortByColumn: Order
+
+		annotation SummarizationSetBy = Automatic
+
+	column Order
+		dataType: string
+		isHidden
+		lineageTag: 98a5dd3d-7776-55c0-a99e-dfa8fe699c1b
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Order]
+
+		annotation SummarizationSetBy = Automatic
+
+	column Value
+		dataType: string
+		isHidden
+		lineageTag: 0b076f23-985e-5f0c-bef9-6199d990fb6d
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Value]
+
+		annotation SummarizationSetBy = Automatic
+
+	partition 'Family choice' = calculated
+		mode: import
+		source =
+				VAR each_one = DISTINCT(SELECTCOLUMNS(Records, "Name", Records[FamilyLabel], "Key", Records[FamilyLabel], "Position", Records[FamilyLabel]))
+				RETURN UNION(
+					SELECTCOLUMNS(each_one, "Choice", "All", "Order", "0", "Value", [Key]),
+					SELECTCOLUMNS(each_one, "Choice", [Name], "Order", "1" & [Position], "Value", [Key])
+				)
+
+	annotation PBI_Id = a7d82afcf577582b9aeccd1aa3f07fe6
+

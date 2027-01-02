@@ -28,7 +28,8 @@
               },
               "queryRef": "FleetWeek.WeekEnding",
               "nativeQueryRef": "WeekEnding",
-              "active": true
+              "active": true,
+              "displayName": "Week ending"
             }
           ]
         },
@@ -39,13 +40,13 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "FleetWeek"
+                      "Entity": "Records"
                     }
                   },
-                  "Property": "Fleet fail"
+                  "Property": "Fail by week"
                 }
               },
-              "queryRef": "FleetWeek.Fleet fail",
+              "queryRef": "Records.Fail by week",
               "nativeQueryRef": "Fail",
               "displayName": "Fail"
             },
@@ -54,18 +55,35 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "FleetWeek"
+                      "Entity": "Records"
                     }
                   },
-                  "Property": "Fleet error"
+                  "Property": "Error by week"
                 }
               },
-              "queryRef": "FleetWeek.Fleet error",
+              "queryRef": "Records.Error by week",
               "nativeQueryRef": "Error",
               "displayName": "Error"
             }
           ]
         }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "FleetWeek"
+                  }
+                },
+                "Property": "WeekEnding"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ]
       }
     },
     "objects": {
@@ -98,7 +116,7 @@
             }
           },
           "selector": {
-            "metadata": "FleetWeek.Fleet fail"
+            "metadata": "Records.Fail by week"
           }
         },
         {
@@ -116,7 +134,7 @@
             }
           },
           "selector": {
-            "metadata": "FleetWeek.Fleet error"
+            "metadata": "Records.Error by week"
           }
         }
       ],
@@ -132,6 +150,31 @@
                     }
                   },
                   "Property": "Fleet axis start"
+                }
+              }
+            },
+            "end": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Records"
+                    }
+                  },
+                  "Property": "Fleet axis end"
+                }
+              }
+            }
+          }
+        }
+      ],
+      "categoryAxis": [
+        {
+          "properties": {
+            "axisType": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Categorical'"
                 }
               }
             }

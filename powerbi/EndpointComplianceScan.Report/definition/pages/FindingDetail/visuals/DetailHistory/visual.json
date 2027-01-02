@@ -68,11 +68,12 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Findings"
+                  "Property": "FindingsText"
                 }
               },
-              "queryRef": "Records.Findings",
-              "nativeQueryRef": "Findings"
+              "queryRef": "Records.FindingsText",
+              "nativeQueryRef": "Findings",
+              "displayName": "Findings"
             }
           ]
         }
@@ -194,7 +195,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "134D"
+                  "Value": "152D"
                 }
               }
             }
@@ -236,13 +237,13 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "852D"
+                  "Value": "834D"
                 }
               }
             }
           },
           "selector": {
-            "metadata": "Records.Findings"
+            "metadata": "Records.FindingsText"
           }
         }
       ]
@@ -296,5 +297,60 @@
       ]
     },
     "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "HistoryChosen",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "Records"
+              }
+            },
+            "Property": "Finding chosen"
+          }
+        },
+        "type": "Advanced",
+        "filter": {
+          "Version": 2,
+          "From": [
+            {
+              "Name": "r",
+              "Entity": "Records",
+              "Type": 0
+            }
+          ],
+          "Where": [
+            {
+              "Condition": {
+                "Comparison": {
+                  "ComparisonKind": 0,
+                  "Left": {
+                    "Measure": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Source": "r"
+                        }
+                      },
+                      "Property": "Finding chosen"
+                    }
+                  },
+                  "Right": {
+                    "Literal": {
+                      "Value": "1L"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "howCreated": "User",
+        "isHiddenInViewMode": true,
+        "isLockedInViewMode": true
+      }
+    ]
   }
 }

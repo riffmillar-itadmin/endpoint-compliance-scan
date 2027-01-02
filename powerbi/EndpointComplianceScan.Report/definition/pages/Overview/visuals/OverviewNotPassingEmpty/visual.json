@@ -2,10 +2,10 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
   "name": "OverviewNotPassingEmpty",
   "position": {
-    "x": 649,
+    "x": 713,
     "y": 488,
     "z": 5075,
-    "width": 614,
+    "width": 550,
     "height": 215,
     "tabOrder": 5075
   },

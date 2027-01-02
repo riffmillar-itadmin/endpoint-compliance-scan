@@ -956,8 +956,8 @@ Describe 'Active Directory STIGs' {
         $s.Collection.Directory.Reason = 'Active Directory is read on a domain controller.'
         $s.Directory = $null
         $e = Invoke-Evaluation $s -Thresholds (Get-Threshold $AdDomain) -Level $null -For $AdDomain
-        $directory = @($e.Requirements | Where-Object { $_.Requirement -ne 'V-269097' -and $AdDomain.Requirements.Where({ $_.Contains('Expect') }).Id -contains $_.Requirement })
-        $directory.Count | Should -Be 15
+        $directory = @($e.Requirements | Where-Object { $AdDomain.Requirements.Where({ $_.Contains('Expect') }).Id -contains $_.Requirement })
+        $directory.Count | Should -Be 16
         @($directory | Where-Object State -ne 'NotApplicable') | Should -BeNullOrEmpty
         Get-ScanExitCode $e.Requirements | Should -Be 0
     }
@@ -1176,7 +1176,7 @@ Describe 'Local group members (regression: members Windows cannot name were left
     BeforeEach {
         Mock ConvertTo-IdentityEntry {
             $sid = $Item.TrimStart('*')
-            $name = switch -Wildcard ($sid) { '*-1001' { 'WESTMARK-PC01\tech01' } '*-500' { 'WESTMARK-PC01\WestAdmin' } default { '' } }
+            $name = switch -Wildcard ($sid) { 'S-1-5-32-*' { "BUILTIN\$sid" } '*-1001' { 'WESTMARK-PC01\tech01' } '*-500' { 'WESTMARK-PC01\WestAdmin' } default { '' } }
             [ordered]@{ Sid = $sid; Name = $name }
         }
         Mock Get-CimInstance { [pscustomobject]@{ Name = 'WestAdmin'; SID = "$Pc-500"; Disabled = $true; PasswordRequired = $true } } -ParameterFilter { $ClassName -eq 'Win32_UserAccount' }
@@ -1205,7 +1205,29 @@ Describe 'Local group members (regression: members Windows cannot name were left
         $a.Administrators | Should -Be @('WESTMARK-PC01\WestAdmin', 'WESTMARK-PC01\tech01', $EntraRole)
         $a.AdministratorsComplete | Should -BeTrue
         @($a.Users).Count | Should -Be 1
+        # Regression: the scan waited over a minute per group here when no domain
+        # controller answered, and then left the domain members out.
         Should -Invoke Get-CimAssociatedInstance -Times 0 -Exactly
+        Should -Invoke Get-CimInstance -Times 0 -Exactly -ParameterFilter { $ClassName -eq 'Win32_Group' }
+    }
+
+    It 'reads <Path> as <Name><Sid>' -ForEach @(
+        @{ Path = 'WinNT://WESTMARK/Domain Admins'; Name = 'WESTMARK\Domain Admins'; Sid = '' }
+        @{ Path = 'WinNT://WESTMARK/WESTMARK-PC01/tech01'; Name = 'WESTMARK-PC01\tech01'; Sid = '' }
+        @{ Path = 'WinNT://S-1-5-21-1-2-3-1105'; Name = ''; Sid = 'S-1-5-21-1-2-3-1105' }
+        @{ Path = ''; Name = ''; Sid = '' }
+    ) {
+        $a = Get-MemberAccount $Path
+        $a.Name | Should -Be $Name
+        $a.Sid | Should -Be $Sid
+    }
+
+    It 'stays not complete when a group Windows names is missing from CIM and ADSI fails' {
+        Mock Get-AdsiGroupMember { throw 'ADSI is not available.' }
+        Mock Get-CimInstance { } -ParameterFilter { $ClassName -eq 'Win32_Group' }
+        $g = Get-LocalGroupMemberList 'S-1-5-32-544'
+        $g.Found | Should -BeTrue
+        $g.Complete | Should -BeFalse
     }
 
     It 'fails <Framework> <Requirement> on an administrator or group member with no name' -ForEach @(
@@ -1246,6 +1268,7 @@ Describe 'Local group members (regression: members Windows cannot name were left
     }
 
     It 'takes a group this Windows does not have as empty' {
+        Mock ConvertTo-IdentityEntry { [ordered]@{ Sid = $Item.TrimStart('*'); Name = '' } }
         Mock Get-CimInstance { } -ParameterFilter { $ClassName -eq 'Win32_Group' }
         $g = Get-LocalGroupMemberList 'S-1-5-32-578'
         $g.Found | Should -BeFalse
@@ -1417,7 +1440,62 @@ Describe 'Platform' {
         (Invoke-Evaluation (Get-Fixture) -Level $null -For (Get-Framework 'DISA-STIG-WS2025-DC')).PlatformWarning | Should -Match 'DISA-STIG-WS2025-DC'
     }
 
-    It 'reports local-account checks as NotApplicable on a domain controller' {
+    It 'judges the domain accounts on a domain controller: <Check> is <Want> when <Case> (regression: 3.5.2 passed on half its checks)' -ForEach @(
+        @{ Check = 'AC-NoPasswordNotRequired'; Case = 'none is exempt from a password'; Want = 'Pass'; Accounts = @{ NoPasswordRequired = @(); GuestName = 'Guest'; GuestEnabled = $false } }
+        @{ Check = 'AC-NoPasswordNotRequired'; Case = 'one is exempt from a password'; Want = 'Fail'; Accounts = @{ NoPasswordRequired = @('svc-west'); GuestName = 'Guest'; GuestEnabled = $false } }
+        @{ Check = 'AC-NoPasswordNotRequired'; Case = 'the snapshot is from before schema 8'; Want = 'Skipped'; Accounts = $null }
+        @{ Check = 'AC-GuestDisabled'; Case = 'Guest is disabled'; Want = 'Pass'; Accounts = @{ NoPasswordRequired = @(); GuestName = 'Guest'; GuestEnabled = $false } }
+        @{ Check = 'AC-GuestDisabled'; Case = 'Guest is enabled'; Want = 'Fail'; Accounts = @{ NoPasswordRequired = @(); GuestName = 'Guest'; GuestEnabled = $true } }
+        @{ Check = 'AC-GuestDisabled'; Case = 'there is no Guest'; Want = 'NotApplicable'; Accounts = @{ NoPasswordRequired = @(); GuestName = ''; GuestEnabled = $false } }
+        @{ Check = 'AC-GuestDisabled'; Case = 'the snapshot is from before schema 8'; Want = 'Skipped'; Accounts = $null }
+    ) {
+        $s = Get-CompliantSnapshot (Get-Framework 'DISA-STIG-AD-Domain')
+        $s.Meta.ProductType = 2
+        $s.Collection.LocalAccounts.Status = 'NotApplicable'
+        $s.LocalAccounts = $null
+        $s.Directory.PSObject.Properties.Remove('Accounts')
+        if ($Accounts) { $s.Directory | Add-Member -NotePropertyName Accounts -NotePropertyValue ([pscustomobject]$Accounts) }
+        $r = Get-CheckState $s $Check
+        $r.State | Should -Be $Want
+        if ($Want -eq 'Fail' -and $Accounts.NoPasswordRequired) { $r.Evidence | Should -Match 'svc-west' }
+        if ($Want -eq 'Skipped') { $r.Evidence | Should -Match 'scan the domain controller again' }
+    }
+
+    It 'passes 3.5.2 on a domain controller only once its domain accounts are read' {
+        $s = Get-CompliantSnapshot (Get-Framework 'DISA-STIG-AD-Domain')
+        $s.Meta.ProductType = 2
+        $s.Directory.PSObject.Properties.Remove('Accounts')
+        ((Invoke-Evaluation $s).Requirements | Where-Object Requirement -eq '3.5.2').State | Should -Be 'Skipped'
+        $s.Directory | Add-Member -NotePropertyName Accounts -NotePropertyValue ([pscustomobject]@{ NoPasswordRequired = @(); GuestName = 'Guest'; GuestEnabled = $false })
+        ((Invoke-Evaluation $s).Requirements | Where-Object Requirement -eq '3.5.2').State | Should -Be 'Pass'
+    }
+
+    It 'reads the domain accounts: names in order, and Guest enabled is <Enabled> for userAccountControl <Uac>' -ForEach @(
+        @{ Uac = 0x10222; Enabled = $false }
+        @{ Uac = 0x10220; Enabled = $true }
+    ) {
+        Mock Find-DirectoryObject { @{ sAMAccountName = @('west2') }; @{ sAMAccountName = @('west1') } } -ParameterFilter { $Filter -like '*=32)*' }
+        Mock Find-DirectoryObject { @{ sAMAccountName = @('Guest'); userAccountControl = @($Uac) } } -ParameterFilter { $Filter -like '*-501)*' }
+        $a = Get-DirectoryAccountFact 'DC=westmark,DC=example' 'S-1-5-21-1-2-3'
+        $a.NoPasswordRequired | Should -Be @('west1', 'west2')
+        $a.GuestName | Should -Be 'Guest'
+        $a.GuestEnabled | Should -Be $Enabled
+    }
+
+    It 'judges a DomainControllerOnly expectation as <Want> on <Case>' -ForEach @(
+        @{ Case = 'a domain controller'; Type = 2; Want = 'Fail' }
+        @{ Case = 'a member server'; Type = 3; Want = 'NotApplicable' }
+        @{ Case = 'client Windows'; Type = 1; Want = 'NotApplicable' }
+    ) {
+        # Regression: V-269097 failed on a member server, from its own audit policy.
+        $for = Get-Framework 'DISA-STIG-AD-Domain'
+        $s = Get-CompliantSnapshot $for
+        $s.Meta.ProductType = $Type
+        foreach ($p in @($s.AuditPolicy.PSObject.Properties)) { $p.Value = 0 }
+        ((Invoke-Evaluation $s -Thresholds (Get-Threshold $for) -Level $null -For $for).Requirements | Where-Object Requirement -eq 'V-269097').State | Should -Be $Want
+    }
+
+    It 'reports the administrators check as NotApplicable on a domain controller, and the others too when only local accounts were asked for' {
         $s = Get-Fixture
         $s.Collection.LocalAccounts.Status = 'NotApplicable'
         $s.Collection.LocalAccounts.Reason = 'A domain controller has no local accounts; review domain accounts in Active Directory.'
@@ -1428,6 +1506,61 @@ Describe 'Platform' {
             $r.Evidence | Should -Match 'domain controller'
         }
         Get-ScanExitCode (Invoke-Evaluation $s).Requirements | Should -Be 0
+    }
+}
+
+Describe 'Collecting' {
+    It 'takes the highest KB number of the updates installed on the newest day' {
+        $day = [datetime]'2026-10-14'
+        $list = @(
+            [pscustomobject]@{ HotFixID = 'KB5000001'; InstalledOn = $day }
+            [pscustomobject]@{ HotFixID = 'KB5000009'; InstalledOn = $day }
+            [pscustomobject]@{ HotFixID = 'KB5000010'; InstalledOn = $day.AddDays(-1) }
+            [pscustomobject]@{ HotFixID = 'File 1'; InstalledOn = $day }
+        )
+        (Select-LatestHotfix $list).HotFixID | Should -Be 'KB5000009'
+        [array]::Reverse($list)
+        (Select-LatestHotfix $list).HotFixID | Should -Be 'KB5000009'
+        Select-LatestHotfix @() | Should -BeNullOrEmpty
+    }
+
+    It 'says what was refused, and what to do, when WMI refuses the account' {
+        # As over remote PowerShell for a standard account.
+        $script:Refused = [Management.Automation.ErrorRecord]::new([Exception]::new('Access denied '), 'HRESULT 0x80041003', 'PermissionDenied', $null)
+        $added = -not (Get-Command Get-CimInstance -ErrorAction SilentlyContinue)
+        if ($added) { function global:Get-CimInstance { [CmdletBinding()] param($ClassName) throw "Not mocked ($ClassName)." } }
+        try {
+            Mock Get-CimInstance { throw $script:Refused }
+            { Get-MachineFact } | Should -Throw '*root\cimv2*Access denied. Over remote PowerShell*administrator*'
+            Mock Get-CimInstance { throw 'The service is stopped.' }
+            { Get-MachineFact } | Should -Throw 'The service is stopped.'
+        } finally {
+            if ($added) { Remove-Item Function:\Get-CimInstance }
+        }
+    }
+
+    It 'times each collector, and names the ones that took a minute or more, slowest first' {
+        $snap = [ordered]@{ Collection = [ordered]@{} }
+        Invoke-Collector $snap 'Smb' $true { 1 }
+        Invoke-Collector $snap 'Hotfix' $true { throw 'No.' }
+        $snap.Collection.Smb.Seconds | Should -BeGreaterOrEqual 0
+        $snap.Collection.Hotfix.Status | Should -Be 'Error'
+        $snap.Collection.Hotfix.Seconds | Should -BeGreaterOrEqual 0
+        $s = Get-Fixture
+        Get-SlowCollectorText $s | Should -BeNullOrEmpty
+        $s.Collection.Smb | Add-Member -NotePropertyName Seconds -NotePropertyValue 61.2 -Force
+        $s.Collection.LocalAccounts | Add-Member -NotePropertyName Seconds -NotePropertyValue 652 -Force
+        $s.Collection.Hotfix | Add-Member -NotePropertyName Seconds -NotePropertyValue 59.9 -Force
+        Get-SlowCollectorText $s | Should -Be 'Slow to collect: LocalAccounts took 652 s, Smb took 61 s.'
+    }
+
+    It 'says the dates in evidence are UTC' {
+        foreach ($c in 'SI-UpdateRecency', 'SI-SignatureAge', 'SI-ScanRecency') { (Get-CheckState (Get-Fixture) $c).Evidence | Should -Match '\d{4}-\d\d-\d\d UTC' }
+    }
+
+    It 'reads a snapshot of the schema version it writes' {
+        $SnapshotSchemaReadable | Should -Contain $SnapshotSchemaVersion
+        (Get-Fixture).SchemaVersion | Should -Be $SnapshotSchemaVersion
     }
 }
 
