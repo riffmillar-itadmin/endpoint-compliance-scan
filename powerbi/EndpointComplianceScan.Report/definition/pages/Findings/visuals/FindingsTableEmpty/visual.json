@@ -2,10 +2,10 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
   "name": "FindingsTableEmpty",
   "position": {
-    "x": 429,
+    "x": 389,
     "y": 268,
     "z": 4975,
-    "width": 834,
+    "width": 874,
     "height": 435,
     "tabOrder": 4975
   },

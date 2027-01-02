@@ -58,13 +58,13 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "Scans"
+                      "Entity": "Records"
                     }
                   },
-                  "Property": "Fail count"
+                  "Property": "Fail by scan"
                 }
               },
-              "queryRef": "Scans.Fail count",
+              "queryRef": "Records.Fail by scan",
               "nativeQueryRef": "Fail",
               "displayName": "Fail"
             }
@@ -98,6 +98,18 @@
                     }
                   },
                   "Property": "Fail axis start"
+                }
+              }
+            },
+            "end": {
+              "expr": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Records"
+                    }
+                  },
+                  "Property": "Fail axis end"
                 }
               }
             }

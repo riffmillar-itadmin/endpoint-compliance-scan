@@ -18,6 +18,10 @@ ref table FleetWeek
 ref table Frameworks
 ref table Status
 ref table 'Report mode'
+ref table 'Framework choice'
+ref table 'Family choice'
+ref table 'State choice'
+ref table 'Machine choice'
 
 ref cultureInfo en-US
 

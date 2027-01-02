@@ -16,3 +16,18 @@ expression TrendDays = 90 meta [IsParameterQuery=true, Type="Number", IsParamete
 
 	annotation PBI_ResultType = Number
 
+/// Puts a zero-width space in long words, after : = _ - and \ and before a capital, so a table wraps them there and not mid-word.
+expression Breakable =
+		(Value as nullable text) as nullable text =>
+		let
+		    Gap = Character.FromNumber(8203),
+		    Humps = Splitter.SplitTextByCharacterTransition({"a".."z"}, {"A".."Z"}),
+		    Marks = (t as text) as text => List.Accumulate({":", "=", "_", "-", "\"}, t, (s, m) => Text.Replace(s, m, m & Gap)),
+		    // A mark at the end of a word needs no break after it.
+		    Word = (w as text) as text => if Text.Length(w) <= 14 then w else Text.TrimEnd(Text.Combine(Humps(Marks(w)), Gap), Gap)
+		in
+		    if Value = null then null else Text.Combine(List.Transform(Text.Split(Value, " "), Word), " ")
+	lineageTag: 705d41ed-f69c-557e-962e-831103cd6054
+
+	annotation PBI_ResultType = Function
+

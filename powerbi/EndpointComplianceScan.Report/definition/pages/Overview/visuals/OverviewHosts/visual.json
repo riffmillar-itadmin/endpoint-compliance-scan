@@ -5,7 +5,7 @@
     "x": 17,
     "y": 488,
     "z": 5000,
-    "width": 618,
+    "width": 682,
     "height": 215,
     "tabOrder": 5000
   },
@@ -68,21 +68,6 @@
                       "Entity": "Scans"
                     }
                   },
-                  "Property": "AgeDays"
-                }
-              },
-              "queryRef": "Scans.AgeDays",
-              "nativeQueryRef": "Age (days)",
-              "displayName": "Age (days)"
-            },
-            {
-              "field": {
-                "Column": {
-                  "Expression": {
-                    "SourceRef": {
-                      "Entity": "Scans"
-                    }
-                  },
                   "Property": "Level"
                 }
               },
@@ -102,7 +87,7 @@
               },
               "queryRef": "Scans.Fail",
               "nativeQueryRef": "Fail",
-              "displayName": "\u2715 Fail"
+              "displayName": "✕ Fail"
             },
             {
               "field": {
@@ -118,6 +103,21 @@
               "queryRef": "Scans.Error",
               "nativeQueryRef": "Error",
               "displayName": "! Error"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "Scans"
+                    }
+                  },
+                  "Property": "Pass"
+                }
+              },
+              "queryRef": "Scans.Pass",
+              "nativeQueryRef": "Pass",
+              "displayName": "✓ Pass"
             },
             {
               "field": {
@@ -263,6 +263,29 @@
           "selector": {
             "metadata": "Scans.Error"
           }
+        },
+        {
+          "properties": {
+            "fontColor": {
+              "solid": {
+                "color": {
+                  "expr": {
+                    "Measure": {
+                      "Expression": {
+                        "SourceRef": {
+                          "Entity": "Records"
+                        }
+                      },
+                      "Property": "Pass colour"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Scans.Pass"
+          }
         }
       ],
       "columnWidth": [
@@ -285,7 +308,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "88D"
+                  "Value": "120D"
                 }
               }
             }
@@ -299,7 +322,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "82D"
+                  "Value": "92D"
                 }
               }
             }
@@ -313,21 +336,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "52D"
-                }
-              }
-            }
-          },
-          "selector": {
-            "metadata": "Scans.AgeDays"
-          }
-        },
-        {
-          "properties": {
-            "value": {
-              "expr": {
-                "Literal": {
-                  "Value": "46D"
+                  "Value": "66D"
                 }
               }
             }
@@ -377,6 +386,20 @@
           "selector": {
             "metadata": "Scans.Flags"
           }
+        },
+        {
+          "properties": {
+            "value": {
+              "expr": {
+                "Literal": {
+                  "Value": "54D"
+                }
+              }
+            }
+          },
+          "selector": {
+            "metadata": "Scans.Pass"
+          }
         }
       ]
     },
@@ -387,7 +410,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Table of each machine''s latest scan: framework, time, age, level, Fail and Error counts, and flags.'"
+                  "Value": "'Table of each machine''s latest scan: framework, date, age, level, Fail, Error and Pass counts, and flags.'"
                 }
               }
             }

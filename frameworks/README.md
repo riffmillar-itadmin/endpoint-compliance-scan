@@ -127,7 +127,9 @@ Operators for `Registry` and `SecPol`:
 `DomainOnly = $true` on any expectation makes it NotApplicable on a machine that
 isn't joined to a domain, for STIG rules that say "for standalone or
 nondomain-joined systems, this is NA". `StandaloneOnly = $true` is the opposite:
-NotApplicable on a domain member.
+NotApplicable on a domain member. `DomainControllerOnly = $true` makes one
+NotApplicable on anything but a domain controller, for a rule about something only
+a domain controller does, such as auditing the Kerberos tickets it issues.
 
 `NotApplicableIf = @{ Rules = @(...); Expect = @(...) }` on an expectation makes
 it NotApplicable when every expectation in `Expect` passes, for STIG rules that

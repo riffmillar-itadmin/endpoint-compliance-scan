@@ -20,13 +20,13 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "Scans"
+                      "Entity": "Records"
                     }
                   },
-                  "Property": "Error count"
+                  "Property": "Machine Error"
                 }
               },
-              "queryRef": "Scans.Error count",
+              "queryRef": "Records.Machine Error",
               "nativeQueryRef": "Error",
               "displayName": "! Error"
             }

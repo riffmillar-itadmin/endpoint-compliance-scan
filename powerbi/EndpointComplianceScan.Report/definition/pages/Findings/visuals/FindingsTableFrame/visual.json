@@ -2,10 +2,10 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
   "name": "FindingsTableFrame",
   "position": {
-    "x": 428,
+    "x": 388,
     "y": 228,
     "z": 4950,
-    "width": 836,
+    "width": 876,
     "height": 476,
     "tabOrder": 4950
   },

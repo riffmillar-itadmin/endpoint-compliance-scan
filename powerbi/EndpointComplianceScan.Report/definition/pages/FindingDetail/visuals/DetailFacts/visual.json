@@ -53,11 +53,12 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Machines failing"
+                  "Property": "Finding machines failing"
                 }
               },
-              "queryRef": "Records.Machines failing",
-              "nativeQueryRef": "Machines failing"
+              "queryRef": "Records.Finding machines failing",
+              "nativeQueryRef": "Machines failing",
+              "displayName": "Machines failing"
             },
             {
               "field": {
@@ -67,10 +68,10 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Result count"
+                  "Property": "Finding machines checked"
                 }
               },
-              "queryRef": "Records.Result count",
+              "queryRef": "Records.Finding machines checked",
               "nativeQueryRef": "Machines checked",
               "displayName": "Machines checked"
             },

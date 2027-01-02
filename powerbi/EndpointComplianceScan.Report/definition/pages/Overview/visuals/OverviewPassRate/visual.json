@@ -5,7 +5,7 @@
     "x": 16,
     "y": 228,
     "z": 4000,
-    "width": 620,
+    "width": 684,
     "height": 192,
     "tabOrder": 4000
   },
@@ -23,12 +23,12 @@
                       "Entity": "Scans"
                     }
                   },
-                  "Property": "ScanDate"
+                  "Property": "CollectedUtc"
                 }
               },
-              "queryRef": "Scans.ScanDate",
-              "nativeQueryRef": "Scan date",
-              "displayName": "Scan date",
+              "queryRef": "Scans.CollectedUtc",
+              "nativeQueryRef": "Collected (UTC)",
+              "displayName": "Collected (UTC)",
               "active": true
             }
           ]
@@ -43,11 +43,12 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Pass rate"
+                  "Property": "Pass rate at scan"
                 }
               },
-              "queryRef": "Records.Pass rate",
-              "nativeQueryRef": "Pass rate"
+              "queryRef": "Records.Pass rate at scan",
+              "nativeQueryRef": "Pass rate",
+              "displayName": "Pass rate"
             }
           ]
         }
@@ -183,7 +184,7 @@
             "text": {
               "expr": {
                 "Literal": {
-                  "Value": "'Pass out of Pass, Fail, Error; every scan, not only the latest'"
+                  "Value": "'Pass out of Pass, Fail, Error; each machine''s latest at that time'"
                 }
               }
             }
@@ -196,7 +197,7 @@
             "altText": {
               "expr": {
                 "Literal": {
-                  "Value": "'Line chart of the pass rate for each scan date.'"
+                  "Value": "'Line chart of the pass rate at each scan, with every machine counted by its latest scan until then.'"
                 }
               }
             }

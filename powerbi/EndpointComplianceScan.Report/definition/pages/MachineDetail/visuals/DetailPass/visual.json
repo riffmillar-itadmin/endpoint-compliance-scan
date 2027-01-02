@@ -20,13 +20,13 @@
                 "Measure": {
                   "Expression": {
                     "SourceRef": {
-                      "Entity": "Scans"
+                      "Entity": "Records"
                     }
                   },
-                  "Property": "Pass count"
+                  "Property": "Machine Pass"
                 }
               },
-              "queryRef": "Scans.Pass count",
+              "queryRef": "Records.Machine Pass",
               "nativeQueryRef": "Pass",
               "displayName": "\u2713 Pass"
             }

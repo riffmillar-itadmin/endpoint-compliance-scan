@@ -2,10 +2,10 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
   "name": "FindingsTable",
   "position": {
-    "x": 429,
+    "x": 389,
     "y": 268,
     "z": 5000,
-    "width": 834,
+    "width": 874,
     "height": 435,
     "tabOrder": 5000
   },
@@ -83,11 +83,12 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Title"
+                  "Property": "TitleText"
                 }
               },
-              "queryRef": "Records.Title",
-              "nativeQueryRef": "Title"
+              "queryRef": "Records.TitleText",
+              "nativeQueryRef": "Title",
+              "displayName": "Title"
             },
             {
               "field": {
@@ -111,11 +112,12 @@
                       "Entity": "Records"
                     }
                   },
-                  "Property": "Findings"
+                  "Property": "FindingsText"
                 }
               },
-              "queryRef": "Records.Findings",
-              "nativeQueryRef": "Findings"
+              "queryRef": "Records.FindingsText",
+              "nativeQueryRef": "Findings",
+              "displayName": "Findings"
             }
           ]
         }
@@ -265,7 +267,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "60D"
+                  "Value": "66D"
                 }
               }
             }
@@ -293,13 +295,13 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "170D"
+                  "Value": "162D"
                 }
               }
             }
           },
           "selector": {
-            "metadata": "Records.Title"
+            "metadata": "Records.TitleText"
           }
         },
         {
@@ -307,7 +309,7 @@
             "value": {
               "expr": {
                 "Literal": {
-                  "Value": "60D"
+                  "Value": "102D"
                 }
               }
             }
@@ -327,7 +329,7 @@
             }
           },
           "selector": {
-            "metadata": "Records.Findings"
+            "metadata": "Records.FindingsText"
           }
         }
       ]

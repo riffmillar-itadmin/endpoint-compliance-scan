@@ -297,6 +297,13 @@
                        passes. A STIG rule whose accepted alternative wasn't
                        read is Skipped, not Fail. Snapshot schema 7 (reads 5
                        and 6).
+    1.3.6  2027-01-01  A scan no longer waits minutes for a domain
+                       controller that doesn't answer. The Guest and
+                       no-password checks read the domain accounts on a
+                       domain controller. The run log says why reports are
+                       waiting. A standard account refused WMI is told
+                       what to do. Power BI template fixes. Snapshot
+                       schema 8 (reads 5 to 7).
 #>
 
 [CmdletBinding()]
@@ -323,12 +330,12 @@ $ErrorActionPreference = 'Stop'
 $CsvOption = @{ Encoding = 'UTF8' }
 if ($PSVersionTable.PSVersion.Major -lt 6) { $CsvOption.NoTypeInformation = $true }
 
-$ComplianceScanVersion = '1.3.5'
-$SnapshotSchemaVersion = 7
+$ComplianceScanVersion = '1.3.6'
+$SnapshotSchemaVersion = 8
 # Older schemas this version still reads. Schema 5 has no Meta.AsSystem, which
 # reads as a scan run by a user. Schemas 5 and 6 don't say whether a local group's
 # member list is complete, so it is never taken as the whole list.
-$SnapshotSchemaReadable = @(5, 6, 7)
+$SnapshotSchemaReadable = @(5, 6, 7, 8)
 
 $StateRank = @{ Fail = 0; Error = 1; Accepted = 2; Skipped = 3; Manual = 4; Pass = 5; NotApplicable = 6 }
 
@@ -574,18 +581,36 @@ function Test-AuditSubcategory {
 
 #region Checks
 
+# Why a domain account check is Skipped on a snapshot from before schema 8.
+$NoDomainAccountText = 'This snapshot is from version 1.3.5 or earlier, which did not read the domain accounts these checks need; scan the domain controller again.'
+
 function Get-CheckTable {
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', '',
         Justification = 'Every Test takes the same (snapshot, thresholds) pair; not every check has a threshold.')]
     param()
     # Each check names the snapshot sections it needs (Needs: all must have been
     # collected; NeedsAny: at least one) and a Test that returns New-CheckResult.
+    # OnDomainController replaces the check on a domain controller, which has no
+    # local accounts, only the domain's.
     # A Test reads only the snapshot and the thresholds, never the machine.
     [ordered]@{
 
         'AC-GuestDisabled' = @{
             Title = 'Built-in Guest account is disabled'
             Needs = @('LocalAccounts')
+            OnDomainController = @{
+                Title = 'Built-in Guest account is disabled'
+                Needs = @('Directory')
+                Test  = {
+                    param($S, $T)
+                    $a = Get-Prop (Get-Prop $S 'Directory') 'Accounts'
+                    if ($null -eq $a) { return New-CheckResult Skipped $NoDomainAccountText }
+                    $name = Get-Prop $a 'GuestName'
+                    if (-not $name) { return New-CheckResult NotApplicable 'No domain account with RID 501.' }
+                    if (Get-Prop $a 'GuestEnabled') { return New-CheckResult Fail "Domain Guest account '$name' is enabled." }
+                    New-CheckResult Pass "Domain Guest account '$name' is disabled."
+                }
+            }
             Test  = {
                 param($S, $T)
                 $guest = @(@(Get-Prop (Get-Prop $S 'LocalAccounts') 'Users') | Where-Object { "$($_.Sid)" -match '-501$' })
@@ -598,6 +623,20 @@ function Get-CheckTable {
         'AC-NoPasswordNotRequired' = @{
             Title = 'No enabled local account is exempt from needing a password'
             Needs = @('LocalAccounts')
+            OnDomainController = @{
+                Title = 'No enabled domain account is exempt from needing a password'
+                Needs = @('Directory')
+                Test  = {
+                    param($S, $T)
+                    $a = Get-Prop (Get-Prop $S 'Directory') 'Accounts'
+                    if ($null -eq $a) { return New-CheckResult Skipped $NoDomainAccountText }
+                    $bad = @(Get-Prop $a 'NoPasswordRequired' | Where-Object { $_ })
+                    if ($bad.Count -gt 0) {
+                        return New-CheckResult Fail "Enabled domain account(s) with no password required: $(Format-NameList $bad)." 'The flag (PASSWD_NOTREQD) lets an account have a blank password; clear it with Set-ADUser -PasswordNotRequired $false.'
+                    }
+                    New-CheckResult Pass 'Every enabled domain account requires a password.'
+                }
+            }
             Test  = {
                 param($S, $T)
                 $users = @(Get-Prop (Get-Prop $S 'LocalAccounts') 'Users')
@@ -1054,7 +1093,7 @@ function Get-CheckTable {
                 $d = ConvertTo-DateValue (Get-Prop $h 'LatestInstalledOn')
                 if ($null -eq $d) { return New-CheckResult Fail 'No installed update reports an install date.' }
                 $age = Get-SnapshotAge $S $d
-                $ev = "Newest update $($h.LatestKb) installed $($d.ToString('yyyy-MM-dd')), $age days before the scan (limit $($T.MaxDaysSinceUpdate))."
+                $ev = "Newest update $($h.LatestKb) installed $($d.ToString('yyyy-MM-dd')) UTC, $age days before the scan (limit $($T.MaxDaysSinceUpdate))."
                 if ($age -le $T.MaxDaysSinceUpdate) { return New-CheckResult Pass $ev }
                 New-CheckResult Fail $ev
             }
@@ -1087,7 +1126,7 @@ function Get-CheckTable {
                     $d = ConvertTo-DateValue (Get-Prop $def 'AntivirusSignatureLastUpdated')
                     if ($null -eq $d) { return New-CheckResult Fail 'Defender reports no signature update date.' }
                     $age = Get-SnapshotAge $S $d
-                    $ev = "Defender signatures updated $($d.ToString('yyyy-MM-dd')), $age days before the scan (limit $($T.MaxSignatureAgeDays))."
+                    $ev = "Defender signatures updated $($d.ToString('yyyy-MM-dd')) UTC, $age days before the scan (limit $($T.MaxSignatureAgeDays))."
                     if ($age -le $T.MaxSignatureAgeDays) { return New-CheckResult Pass $ev }
                     return New-CheckResult Fail $ev
                 }
@@ -1114,7 +1153,7 @@ function Get-CheckTable {
                         ForEach-Object { ConvertTo-DateValue $_ } | Where-Object { $null -ne $_ } | Sort-Object -Descending)
                     if ($dates.Count -eq 0) { return New-CheckResult Fail 'Defender has no record of a completed scan.' }
                     $age = Get-SnapshotAge $S $dates[0]
-                    $ev = "Last Defender scan finished $($dates[0].ToString('yyyy-MM-dd')), $age days before the scan (limit $($T.MaxDaysSinceScan))."
+                    $ev = "Last Defender scan finished $($dates[0].ToString('yyyy-MM-dd')) UTC, $age days before the scan (limit $($T.MaxDaysSinceScan))."
                     if ($age -le $T.MaxDaysSinceScan) { return New-CheckResult Pass $ev }
                     return New-CheckResult Fail $ev
                 }
@@ -1152,6 +1191,9 @@ function Invoke-Check {
     # Skipped or Error, and a Test that throws becomes Error. The Test gets the
     # definition too, which is how an expectation reaches its Test.
     param([string]$Name, $Definition, $Snapshot, $Thresholds)
+    if ($Definition.Contains('OnDomainController') -and "$(Get-Prop (Get-Prop $Snapshot 'Meta') 'ProductType')" -eq '2') {
+        $Definition = $Definition.OnDomainController
+    }
     $collection = Get-Prop $Snapshot 'Collection'
     $needs = @()
     if ($Definition.Contains('Needs')) { $needs = @($Definition.Needs) }
@@ -1514,8 +1556,8 @@ $DirectoryTest = [ordered]@{
         $last = ConvertTo-DateValue (Get-Prop $D 'DsrmLastSet')
         if ($null -ne $last) {
             $age = Get-SnapshotAge $S $last
-            if ($age -le 365) { return New-CheckResult Pass "DSRM password last set $($last.ToString('yyyy-MM-dd')) ($age days before the scan)." }
-            return New-CheckResult Fail "DSRM password last set $($last.ToString('yyyy-MM-dd')) ($age days before the scan)."
+            if ($age -le 365) { return New-CheckResult Pass "DSRM password last set $($last.ToString('yyyy-MM-dd')) UTC ($age days before the scan)." }
+            return New-CheckResult Fail "DSRM password last set $($last.ToString('yyyy-MM-dd')) UTC ($age days before the scan)."
         }
         $why = if (Get-Prop $D 'DsrmLogReadable') { 'No DSRM password change (event 4794) in the Security log.' } else { 'The Security log was not readable.' }
         New-CheckResult Manual $why 'Show that the DSRM password of each domain controller is changed at least yearly.'
@@ -1748,6 +1790,11 @@ function Test-Expectation {
             $why = @($unread | ForEach-Object { "$($_.Evidence)".TrimEnd('.') } | Select-Object -Unique) -join '; '
             return New-CheckResult $state "$($r.Evidence) The STIG accepts $(@($waiver.Rules) -join ' and ') instead, which couldn't be judged: $why."
         }
+    }
+    if ($Expect.Contains('DomainControllerOnly') -and $Expect.DomainControllerOnly) {
+        $type = Get-Prop (Get-Prop $Snapshot 'Meta') 'ProductType'
+        if ($null -eq $type) { throw 'Snapshot has no Meta.ProductType.' }
+        if ([int]$type -ne 2) { return New-CheckResult NotApplicable 'Applies only to domain controllers; this is not one.' }
     }
     switch ("$($Expect.Source)") {
         'Registry' {
@@ -2219,11 +2266,23 @@ function Write-CollectorProgress {
     Write-Progress -Activity 'Collecting evidence (read-only)' -Status "$label ($step of $($names.Count))" -PercentComplete ([math]::Floor(100 * ($step - 1) / $names.Count))
 }
 
+function Get-SlowCollectorText {
+    # Names the collectors that took a minute or more, slowest first, or ''. A
+    # server that doesn't answer shows up here as a wait.
+    param($Snapshot)
+    $slow = @(foreach ($p in @((Get-Prop $Snapshot 'Collection').PSObject.Properties)) {
+            $s = Get-Prop $p.Value 'Seconds'
+            if ($null -ne $s -and [double]$s -ge 60) { [pscustomobject]@{ Name = $p.Name; Seconds = [math]::Round([double]$s) } }
+        })
+    if ($slow.Count -eq 0) { return '' }
+    'Slow to collect: ' + ((@($slow | Sort-Object Seconds -Descending) | ForEach-Object { "$($_.Name) took $($_.Seconds) s" }) -join ', ') + '.'
+}
+
 function Invoke-Collector {
     # Fills one snapshot section. A collector throws PlatformNotSupportedException
     # when the section has no meaning on this kind of Windows (NotApplicable),
     # NotSupportedException when its source doesn't exist on this machine
-    # (Skipped); anything else is Error.
+    # (Skipped); anything else is Error. Seconds is how long it took.
     param($Snapshot, [string]$Name, [bool]$Elevated, [switch]$RequiresAdmin, [scriptblock]$Script)
     Write-CollectorProgress $Name
     if ($RequiresAdmin -and -not $Elevated) {
@@ -2231,6 +2290,7 @@ function Invoke-Collector {
         $Snapshot[$Name] = $null
         return
     }
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     try {
         $Snapshot[$Name] = & $Script
         $Snapshot.Collection[$Name] = [ordered]@{ Status = 'Ok'; Reason = '' }
@@ -2247,6 +2307,7 @@ function Invoke-Collector {
         $Snapshot[$Name] = $null
         $Snapshot.Collection[$Name] = [ordered]@{ Status = 'Error'; Reason = $_.Exception.Message }
     }
+    $Snapshot.Collection[$Name].Seconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
 }
 
 function Test-CimInvalidNamespace {
@@ -2370,10 +2431,22 @@ function Get-OptionalFeatureState {
     $all
 }
 
+function Get-MemberAccount {
+    # What an ADSI (WinNT) path names: an account as DOMAIN\name, or the SID of
+    # one Windows can't name.
+    param([string]$Path)
+    $parts = @(($Path -replace '^WinNT://', '') -split '/' | Where-Object { $_ })
+    $last = if ($parts.Count -gt 0) { $parts[-1] } else { '' }
+    if ($last -match '^S-1-\d+(-\d+)+$') { return [pscustomobject]@{ Name = ''; Sid = $last } }
+    [pscustomobject]@{ Name = (@($parts | Select-Object -Last 2) -join '\'); Sid = '' }
+}
+
 function Get-AdsiGroupMember {
     # The direct members of one local group from ADSI (WinNT), each as its
     # ADsPath and SID. WinNT lists every member, named or not. A part that can't
-    # be read is left empty; the member still counts.
+    # be read is left empty; the member still counts. A domain member's SID comes
+    # from its name: asking the member for it opens the account on a domain
+    # controller, which waits for minutes when that doesn't answer.
     param([string]$Name)
     $group = [adsi]"WinNT://$env:COMPUTERNAME/$Name,group"
     foreach ($member in @($group.Invoke('Members'))) {
@@ -2383,6 +2456,13 @@ function Get-AdsiGroupMember {
             $path = "$($member.GetType().InvokeMember('ADsPath', 'GetProperty', $null, $member, $null))"
         } catch {
             Write-Verbose "A member of $Name has no readable path: $($_.Exception.Message)"
+        }
+        $account = Get-MemberAccount $path
+        if ($account.Sid) { $sid = $account.Sid }
+        elseif ($account.Name) { $sid = (ConvertTo-IdentityEntry $account.Name).Sid }
+        if ($sid -or ($account.Name -and $account.Name -notlike "$env:COMPUTERNAME\*")) {
+            [pscustomobject]@{ Path = $path; Sid = $sid }
+            continue
         }
         try {
             $sid = ConvertTo-SidText ([byte[]]$member.GetType().InvokeMember('objectSid', 'GetProperty', $null, $member, $null))
@@ -2398,32 +2478,24 @@ function ConvertTo-GroupMember {
     # the one in the ADSI path. A member Windows can't name, such as a Microsoft
     # Entra role or a deleted account, goes by its SID.
     param([string]$Path, [string]$Sid)
-    $parts = @(($Path -replace '^WinNT://', '') -split '/' | Where-Object { $_ })
-    $last = if ($parts.Count -gt 0) { $parts[-1] } else { '' }
-    if (-not $Sid -and $last -match '^S-1-\d+(-\d+)+$') { $Sid = $last }
+    $account = Get-MemberAccount $Path
+    if (-not $Sid) { $Sid = $account.Sid }
     $name = ''
     if ($Sid) { $name = (ConvertTo-IdentityEntry "*$Sid").Name }
-    if (-not $name -and $last -and $last -notmatch '^S-1-\d+(-\d+)+$') { $name = @($parts | Select-Object -Last 2) -join '\' }
+    if (-not $name) { $name = $account.Name }
     if (-not $name) { $name = if ($Sid) { $Sid } else { '(member with no name or SID)' } }
     [ordered]@{ Name = $name; Sid = $Sid }
 }
 
 function Get-LocalGroupMemberList {
     # Direct members of one local group, by its well-known SID. ADSI (WinNT) is
-    # read first. CIM (Win32_GroupUser) leaves out every member Windows can't
-    # name, without an error, so a list from CIM is never Complete: it can prove
-    # that a group has members, but not that it has no others.
+    # read first. CIM is only the fallback: Win32_GroupUser leaves out every
+    # member Windows can't name, without an error, so a list from CIM is never
+    # Complete (it can prove that a group has members, but not that it has no
+    # others). It also asks a domain controller about domain members, and waits
+    # over a minute per group when none answers.
     param([string]$Sid)
-    $cimGroup = $null
-    $name = ''
-    try {
-        $cimGroup = Get-CimInstance -ClassName Win32_Group -Filter "LocalAccount=True AND SID='$Sid'" -ErrorAction Stop
-        if ($null -eq $cimGroup) { return [ordered]@{ Found = $false; Complete = $true; Members = @() } }
-        $name = "$($cimGroup.Name)"
-    } catch {
-        Write-Verbose "CIM lookup of $Sid failed; resolving its name: $($_.Exception.Message)"
-        $name = "$((ConvertTo-IdentityEntry "*$Sid").Name)".Split('\')[-1]
-    }
+    $name = "$((ConvertTo-IdentityEntry "*$Sid").Name)".Split('\')[-1]
     if ($name) {
         try {
             $m = @(Get-AdsiGroupMember $name | ForEach-Object { ConvertTo-GroupMember $_.Path $_.Sid })
@@ -2433,14 +2505,16 @@ function Get-LocalGroupMemberList {
         }
     }
     $m = @()
-    if ($null -ne $cimGroup) {
-        try {
-            $m = @(Get-CimAssociatedInstance -InputObject $cimGroup -Association Win32_GroupUser -ErrorAction Stop | ForEach-Object {
+    try {
+        $group = Get-CimInstance -ClassName Win32_Group -Filter "LocalAccount=True AND SID='$Sid'" -ErrorAction Stop
+        if ($null -eq $group -and -not $name) { return [ordered]@{ Found = $false; Complete = $true; Members = @() } }
+        if ($null -ne $group) {
+            $m = @(Get-CimAssociatedInstance -InputObject $group -Association Win32_GroupUser -ErrorAction Stop | ForEach-Object {
                     [ordered]@{ Name = "$($_.Domain)\$($_.Name)"; Sid = "$($_.SID)" }
                 })
-        } catch {
-            Write-Verbose "CIM membership of $name failed: $($_.Exception.Message)"
         }
+    } catch {
+        Write-Verbose "CIM membership of $Sid failed: $($_.Exception.Message)"
     }
     [ordered]@{ Found = $true; Complete = $false; Members = $m }
 }
@@ -2547,6 +2621,21 @@ function Get-DirectoryGroup {
     [ordered]@{ Found = $true; Members = $members; Users = $users }
 }
 
+function Get-DirectoryAccountFact {
+    # The domain accounts the account checks judge on a domain controller: the
+    # enabled users exempt from needing a password (not trust accounts, which
+    # Windows manages), and the built-in Guest.
+    param([string]$Base, [string]$DomainSid)
+    $bit = 'userAccountControl:1.2.840.113556.1.4.803:'
+    $exempt = @(Find-DirectoryObject $Base "(&(objectCategory=person)(objectClass=user)($bit=32)(!($bit=2))(!($bit=2048)))" @('sAMAccountName'))
+    $guest = @(Find-DirectoryObject $Base "(&(objectClass=user)(objectSid=$DomainSid-501))" @('sAMAccountName', 'userAccountControl'))
+    [ordered]@{
+        NoPasswordRequired = @($exempt | ForEach-Object { "$($_.sAMAccountName[0])" } | Sort-Object)
+        GuestName          = $(if ($guest.Count -gt 0) { "$($guest[0].sAMAccountName[0])" } else { '' })
+        GuestEnabled       = $guest.Count -gt 0 -and -not ([int]$guest[0].userAccountControl[0] -band 0x2)
+    }
+}
+
 function Get-DirectorySnapshot {
     # What the AD Domain and Forest STIG checks read, from the domain controller
     # the scan runs on. Read-only LDAP searches.
@@ -2640,6 +2729,7 @@ function Get-DirectorySnapshot {
         ForestMode                             = [int]$(if ($partitions.Count) { $partitions[0].'msDS-Behavior-Version'[0] } else { 0 })
         ExpirePasswordsOnSmartCardOnlyAccounts = [bool]$(if ($head.'msDS-ExpirePasswordsOnSmartCardOnlyAccounts'.Count) { $head.'msDS-ExpirePasswordsOnSmartCardOnlyAccounts'[0] } else { $false })
         Groups                                 = $groups
+        Accounts                               = Get-DirectoryAccountFact $domainNc $domainSid
         UnconstrainedDelegation                = $unconstrained
         Trusts                                 = $trusts
         Sites                                  = $sites
@@ -2654,14 +2744,40 @@ function Get-DirectorySnapshot {
     }
 }
 
+function Select-LatestHotfix {
+    # The newest update. Windows gives only the day, so of several installed the
+    # same day the highest KB number is taken, and every scan names the same one.
+    param([object[]]$Hotfix)
+    @($Hotfix) | Sort-Object @{ Expression = { [datetime]$_.InstalledOn }; Descending = $true },
+        @{ Expression = { [long]("0$("$($_.HotFixID)" -replace '\D', '')") }; Descending = $true } | Select-Object -First 1
+}
+
+function Get-MachineFact {
+    # The Windows and computer facts every scan needs first, from WMI. A standard
+    # account is refused WMI over remote PowerShell, so say what was refused and
+    # what to do, not only "Access denied".
+    try {
+        [pscustomobject]@{
+            Os       = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop
+            Computer = Get-CimInstance -ClassName Win32_ComputerSystem -ErrorAction Stop
+        }
+    } catch {
+        if ("$($_.CategoryInfo.Category)" -ne 'PermissionDenied') { throw }
+        throw ("Windows refused this account access to WMI (root\cimv2), which the scan needs, so nothing was scanned: $("$($_.Exception.Message)".Trim().TrimEnd('.')). " +
+            'Over remote PowerShell, connect as an administrator, or have one give this account Enable Account and Remote Enable on root\cimv2. ' +
+            'Signed in at the machine itself, a standard account can scan without either.')
+    }
+}
+
 function Get-EndpointSnapshot {
     # Collects every fact the checks and catalogs read (see Get-CollectionTarget). Read-only.
     [Diagnostics.CodeAnalysis.SuppressMessageAttribute('PSReviewUnusedParameter', 'Targets',
         Justification = 'Used inside the collector script blocks, which the rule does not follow.')]
-    param($Targets)
+    param($Targets, $Machine)
     $elevated = Test-Elevated
-    $os = Get-CimInstance -ClassName Win32_OperatingSystem
-    $cs = Get-CimInstance -ClassName Win32_ComputerSystem
+    if ($null -eq $Machine) { $Machine = Get-MachineFact }
+    $os = $Machine.Os
+    $cs = $Machine.Computer
     $snap = [ordered]@{
         SchemaVersion = $SnapshotSchemaVersion
         Meta          = [ordered]@{
@@ -2868,7 +2984,7 @@ function Get-EndpointSnapshot {
 
     Invoke-Collector $snap 'Hotfix' $elevated {
         $all = @(Get-HotFix | Where-Object { $_.InstalledOn })
-        $latest = $all | Sort-Object InstalledOn -Descending | Select-Object -First 1
+        $latest = Select-LatestHotfix $all
         if ($latest) {
             [ordered]@{ Count = $all.Count; LatestKb = "$($latest.HotFixID)"; LatestInstalledOn = ConvertTo-IsoDate $latest.InstalledOn }
         } else {
@@ -3901,6 +4017,10 @@ $runLog = [ordered]@{
     Message     = ''
 }
 
+# What the log's Message says: why reports are waiting, a file not delivered,
+# a slow collector, and the error that stopped the run.
+$runNotes = [Collections.Generic.List[string]]::new()
+
 # The fallback folder, once it is known to be safe to use.
 $fallback = ''
 
@@ -3948,24 +4068,36 @@ try {
     if (-not $folder) { $folder = Get-DefaultReportFolder }
     $target = Resolve-ReportFolder -OutputPath $folder -FallbackPath $fallback
     $runLog.Destination = $target.Folder
-    if ($target.Destination -eq 'Fallback') { Write-Warning $target.Reason }
+    if ($target.Destination -eq 'Fallback') {
+        Write-Warning $target.Reason
+        $runNotes.Add($target.Reason)
+    }
     if ($fallback -and $target.Destination -eq 'Output') {
         $sent = Send-PendingReport -FallbackPath $fallback -OutputPath $folder
         $runLog.Delivered = $sent.Delivered
         if ($sent.Delivered -gt 0) { Write-Host "Moved $($sent.Delivered) waiting report file(s) from $FallbackPath to $folder." -ForegroundColor Cyan }
-        if ($sent.Problem) { Write-Warning $sent.Problem }
+        if ($sent.Problem) {
+            Write-Warning $sent.Problem
+            $runNotes.Add($sent.Problem)
+        }
     }
 
     if (-not $snapshot) {
         if ([Environment]::OSVersion.Platform -ne [PlatformID]::Win32NT) {
             throw 'A live scan needs Windows. Use -FromSnapshot to evaluate a saved snapshot elsewhere.'
         }
+        $machine = Get-MachineFact
         Write-ScanBanner -Computer $env:COMPUTERNAME -Catalog @($runs | ForEach-Object { $_.Catalog }) -Elevated (Test-Elevated)
         $clock = [Diagnostics.Stopwatch]::StartNew()
         # Every framework's nonessential services, so the one snapshot serves each.
         $services = @($runs | ForEach-Object { @($_.Thresholds.NonessentialServices) } | Where-Object { $_ } | Select-Object -Unique)
-        $snapshot = Get-EndpointSnapshot -Targets (Get-CollectionTarget -Catalogs $catalogs -Thresholds ([pscustomobject]@{ NonessentialServices = $services }))
+        $snapshot = Get-EndpointSnapshot -Targets (Get-CollectionTarget -Catalogs $catalogs -Thresholds ([pscustomobject]@{ NonessentialServices = $services })) -Machine $machine
         Write-Host ('Evidence collected in {0}m {1:00}s.' -f [math]::Floor($clock.Elapsed.TotalMinutes), $clock.Elapsed.Seconds) -ForegroundColor Cyan
+        $slow = Get-SlowCollectorText $snapshot
+        if ($slow) {
+            Write-Wrapped $slow -Colour Yellow
+            $runNotes.Add($slow)
+        }
     }
     if ($SnapshotPath) {
         $snapshot | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $SnapshotPath -Encoding UTF8
@@ -3990,7 +4122,7 @@ try {
 } catch {
     Write-Error -ErrorRecord $_ -ErrorAction Continue
     $code = 2
-    $runLog.Message = "$($_.Exception.Message)"
+    $runNotes.Add("$($_.Exception.Message)")
 }
 
 if ($fallback) {
@@ -4001,6 +4133,7 @@ if ($fallback) {
 }
 if ($LogPath) {
     $runLog.ExitCode = $code
+    $runLog.Message = $runNotes -join ' '
     try {
         Write-ScanLog -LogPath $LogPath -Row $runLog -Now ([datetime]::UtcNow)
     } catch {

@@ -282,6 +282,8 @@ Describe 'A scheduled-style run' {
         $row.ExitCode | Should -Be '0'
         $row.Destination | Should -Be $fallback
         [int]$row.Pending | Should -Be @(Get-ChildItem -LiteralPath $fallback).Count
+        # Regression: the log never said why reports were waiting.
+        $row.Message | Should -BeLike "Can't write to $bad*next run*"
 
         $share = Get-TestFolder
         $null = & $Exe -NoProfile -NonInteractive -File $ScriptPath -Framework CMMC -FromSnapshot $FixturePath -OutputPath $share -FallbackPath $fallback -LogPath $log 2>&1
@@ -292,6 +294,36 @@ Describe 'A scheduled-style run' {
         $row.Destination | Should -Be $share
         [int]$row.Delivered | Should -BeGreaterThan 0
         $row.Pending | Should -Be '0'
+        $row.Message | Should -BeNullOrEmpty
+    }
+
+    It 'logs a waiting file it does not deliver, with the reason' {
+        # Windows needs a privilege to make a link to a file, so there the file
+        # is held open, which stops the move. Elsewhere the file is a link.
+        $fallback = Get-TestFolder
+        $planted = Join-Path $fallback 'compliance-scan-planted.json'
+        $log = Join-Path (Get-TestFolder) 'scan-log.csv'
+        $share = Get-TestFolder
+        $held = $null
+        if ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT) {
+            Set-Content -LiteralPath $planted -Value '{}'
+            $held = [IO.File]::Open($planted, 'Open', 'Read', 'Read')
+            $expected = '*Stopped moving waiting reports at compliance-scan-planted.json: ?*'
+        } else {
+            $real = Join-Path (Get-TestFolder) 'real.json'
+            Set-Content -LiteralPath $real -Value '{}'
+            $null = New-Item -ItemType SymbolicLink -Path $planted -Value $real -ErrorAction Stop
+            $expected = '*Not delivering 1 file*compliance-scan-planted.json*junction or link*'
+        }
+        try {
+            $null = & $Exe -NoProfile -NonInteractive -File $ScriptPath -Framework CMMC -FromSnapshot $FixturePath -OutputPath $share -FallbackPath $fallback -LogPath $log 2>&1
+        } finally {
+            if ($held) { $held.Dispose() }
+        }
+        $row = @(Import-Csv -LiteralPath $log)[-1]
+        $row.Destination | Should -Be $share
+        $row.Message | Should -BeLike $expected
+        Test-Path -LiteralPath (Join-Path $share 'compliance-scan-planted.json') | Should -BeFalse
     }
 
     It 'refuses a fallback folder that is a link, writing nothing through it' {

@@ -342,8 +342,8 @@
             Title = 'Kerberos Authentication Service and Kerberos Service Ticket Operations audited: Success and Failure'
             Checks = @()
             Expect = @(
-                @{ Source = 'Audit'; Subcategory = 'Kerberos Authentication Service'; Setting = 'SuccessAndFailure' }
-                @{ Source = 'Audit'; Subcategory = 'Kerberos Service Ticket Operations'; Setting = 'SuccessAndFailure' }
+                @{ Source = 'Audit'; Subcategory = 'Kerberos Authentication Service'; Setting = 'SuccessAndFailure'; DomainControllerOnly = $true }
+                @{ Source = 'Audit'; Subcategory = 'Kerberos Service Ticket Operations'; Setting = 'SuccessAndFailure'; DomainControllerOnly = $true }
             )
         }
     )

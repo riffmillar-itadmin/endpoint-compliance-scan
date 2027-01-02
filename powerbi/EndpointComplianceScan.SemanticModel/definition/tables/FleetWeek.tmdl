@@ -28,6 +28,8 @@ table FleetWeek
 
 		annotation SummarizationSetBy = User
 
+		annotation UnderlyingDateTimeDataType = Date
+
 	column 'Machines counted'
 		dataType: int64
 		lineageTag: 2d7c276a-ff3e-57e2-94ed-c21b2f69dddc
@@ -72,9 +74,9 @@ table FleetWeek
 				                {"Fail", each List.Sum([Fail]), Int64.Type},
 				                {"Error", each List.Sum([Error]), Int64.Type}})
 				        in
-				            if Table.IsEmpty(Upto) then null else Table.AddColumn(Totals, "WeekEnding", each e, type datetime),
+				            if Table.IsEmpty(Upto) then null else Table.AddColumn(Totals, "WeekEnding", each Date.From(e), type date),
 				    Weeks = Table.Combine(List.RemoveNulls(List.Transform(Ends, Week))),
-				    Typed = Table.TransformColumnTypes(Weeks, {{"Framework", type text}, {"WeekEnding", type datetime}, {"Machines counted", Int64.Type}, {"Fail", Int64.Type}, {"Error", Int64.Type}})
+				    Typed = Table.TransformColumnTypes(Weeks, {{"Framework", type text}, {"WeekEnding", type date}, {"Machines counted", Int64.Type}, {"Fail", Int64.Type}, {"Error", Int64.Type}})
 				in
 				    Typed
 

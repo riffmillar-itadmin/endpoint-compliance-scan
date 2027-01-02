@@ -13,13 +13,19 @@ table Records
 
 	/// Scans in context where the requirement is Fail or Error, or has the states chosen in the State slicer.
 	measure 'Machines to list' =
-			VAR chosen = ISFILTERED(Records[State])
+			VAR chosen = ISFILTERED(Records[State]) || SELECTEDVALUE('State choice'[Choice], "All") <> "All"
 			RETURN IF(chosen, DISTINCTCOUNT(Records[ScanKey]), CALCULATE(DISTINCTCOUNT(Records[ScanKey]), KEEPFILTERS(Records[State] IN { "Fail", "Error" })))
 		formatString: 0
 		lineageTag: 04b8d888-ef83-52a6-977e-ee12f82852be
 
+	/// 1 for a slicer choice that has results under the other filters, so the radio slicers list no dead ends.
+	measure 'Choice has results' = IF(NOT ISEMPTY(Records), 1)
+		isHidden
+		formatString: 0
+		lineageTag: f8fa01f4-3c40-578c-aa2f-4f440d8c72be
+
 	/// The title of the list on Requirements.
-	measure 'Requirements list title' = IF(ISFILTERED(Records[State]), "Requirements with the states chosen", "Most failing")
+	measure 'Requirements list title' = IF(ISFILTERED(Records[State]) || SELECTEDVALUE('State choice'[Choice], "All") <> "All", "Requirements with the state chosen", "Most failing")
 		isHidden
 		lineageTag: 584e17d0-f680-57f5-8c4d-b198155d02d5
 
@@ -82,7 +88,7 @@ table Records
 	measure 'In evidence' =
 			VAR chosen = ISFILTERED(Scans[CollectedUtc])
 			VAR toShow = IF(chosen, COUNTROWS(Records), CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE())))
-			RETURN IF(toShow > 0, 1)
+			RETURN IF(COUNTROWS(ALLSELECTED(Records[Reference])) = 1 && toShow > 0, 1)
 		isHidden
 		lineageTag: c47f36f6-d077-5d93-9d54-438b63c6c965
 
@@ -168,15 +174,15 @@ table Records
 
 	/// What TrendsFail says when it is empty.
 	measure 'TrendsFail empty' =
-			VAR shown = COUNTROWS(Scans)
-			RETURN IF(shown > 0, "", COALESCE([Scan gap], "No scan to show."))
+			VAR shown = IF(COUNTROWS(ALLSELECTED(Frameworks[FrameworkName])) = 1, COUNTROWS(Scans))
+			RETURN IF(shown > 0, "", COALESCE([Scan gap], IF(NOT (COUNTROWS(ALLSELECTED(Frameworks[FrameworkName])) = 1), "Choose one framework. Counts from different frameworks don't add up."), "No scan to show."))
 		isHidden
 		lineageTag: 296e87f8-8bb0-5cf8-93e7-32e318542e4b
 
 	/// What TrendsError says when it is empty.
 	measure 'TrendsError empty' =
-			VAR shown = COUNTROWS(Scans)
-			RETURN IF(shown > 0, "", COALESCE([Scan gap], "No scan to show."))
+			VAR shown = IF(COUNTROWS(ALLSELECTED(Frameworks[FrameworkName])) = 1, COUNTROWS(Scans))
+			RETURN IF(shown > 0, "", COALESCE([Scan gap], IF(NOT (COUNTROWS(ALLSELECTED(Frameworks[FrameworkName])) = 1), "Choose one framework. Counts from different frameworks don't add up."), "No scan to show."))
 		isHidden
 		lineageTag: 8a76a2a6-01aa-5297-bf50-2d2465351c25
 
@@ -189,31 +195,114 @@ table Records
 
 	/// What TrendsFleet says when it is empty.
 	measure 'TrendsFleet empty' =
-			VAR shown = COUNTROWS(FleetWeek)
-			RETURN IF(shown > 0, "", COALESCE(IF(ISEMPTY(ALL(Scans)), "No reports loaded. Set ReportFolder, then refresh."), "No weekly counts match the filters."))
+			VAR shown = IF(COUNTROWS(ALLSELECTED(Frameworks[FrameworkName])) = 1, COUNTROWS(FleetWeek))
+			RETURN IF(shown > 0, "", COALESCE(IF(ISEMPTY(ALL(Scans)), "No reports loaded. Set ReportFolder, then refresh."), IF(NOT (COUNTROWS(ALLSELECTED(Frameworks[FrameworkName])) = 1), "Choose one framework. Counts from different frameworks don't add up."), "No weekly counts match the filters."))
 		isHidden
 		lineageTag: 4da12ff2-ed79-5e8a-8213-36bf1d50b853
 
 	/// What DetailRequirements says when it is empty.
 	measure 'DetailRequirements empty' =
-			VAR shown = CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE()))
-			RETURN IF(shown > 0, "", COALESCE([Latest scan gap], "No requirement for this machine."))
+			VAR shown = IF(COUNTROWS(ALLSELECTED(Scans[ComputerName])) = 1, CALCULATE(COUNTROWS(Records), KEEPFILTERS(Scans[IsLatest] = TRUE())))
+			RETURN IF(shown > 0, "", COALESCE([Latest scan gap], IF(NOT (COUNTROWS(ALLSELECTED(Scans[ComputerName])) = 1), "Choose a machine: on Overview, select a row in Machines, then Machine detail."), "No requirement for this machine."))
 		isHidden
 		lineageTag: ee9478d7-78c2-5997-b879-753dac41dc3b
 
 	/// What DetailEvidence says when it is empty.
 	measure 'DetailEvidence empty' =
 			VAR shown = [In evidence]
-			RETURN IF(shown > 0, "", COALESCE([Scan gap], "No result for this requirement. Choose one on Findings, then Finding detail."))
+			RETURN IF(shown > 0, "", COALESCE([Scan gap], IF(NOT (COUNTROWS(ALLSELECTED(Records[Reference])) = 1), "Choose a requirement: on Findings, select a row, then Finding detail."), "No result for this requirement."))
 		isHidden
 		lineageTag: 8b630bc2-ff56-59ce-9057-39c89a1a0391
 
 	/// What DetailHistory says when it is empty.
 	measure 'DetailHistory empty' =
-			VAR shown = COUNTROWS(Records)
-			RETURN IF(shown > 0, "", COALESCE([Scan gap], "No result for this requirement. Choose one on Findings, then Finding detail."))
+			VAR shown = IF(COUNTROWS(ALLSELECTED(Records[Reference])) = 1, COUNTROWS(Records))
+			RETURN IF(shown > 0, "", COALESCE([Scan gap], IF(NOT (COUNTROWS(ALLSELECTED(Records[Reference])) = 1), "Choose a requirement: on Findings, select a row, then Finding detail."), "No result for this requirement."))
 		isHidden
 		lineageTag: 45b9465a-4ab3-5368-a427-abeeb1c3a50b
+
+	/// The pass rate at each scan: every machine's latest scan until then, for each framework, so one machine's scan moves the line by its own share.
+	measure 'Pass rate at scan' =
+			VAR t = MAX(Scans[CollectedUtc])
+			VAR latest = CALCULATETABLE(ADDCOLUMNS(SUMMARIZE(Scans, Scans[ComputerName], Scans[Framework]), "@Last", CALCULATE(MAX(Scans[CollectedUtc]))), Scans[CollectedUtc] <= t)
+			RETURN IF(NOT ISBLANK(t), CALCULATE([Pass rate], TREATAS(latest, Scans[ComputerName], Scans[Framework], Scans[CollectedUtc])))
+		formatString: 0.0%
+		lineageTag: 61c10b2c-67b4-51c3-a284-9341676d622f
+
+	/// Fail on the machine chosen; blank until one is.
+	measure 'Machine Fail' = IF(COUNTROWS(ALLSELECTED(Scans[ComputerName])) = 1, [Fail count])
+		formatString: 0
+		lineageTag: 47d8899e-faaf-50f5-a398-83085af30e4d
+
+	/// Error on the machine chosen; blank until one is.
+	measure 'Machine Error' = IF(COUNTROWS(ALLSELECTED(Scans[ComputerName])) = 1, [Error count])
+		formatString: 0
+		lineageTag: e94d52b0-9713-5a8d-a5da-9bdf08fb2ac8
+
+	/// Manual on the machine chosen; blank until one is.
+	measure 'Machine Manual' = IF(COUNTROWS(ALLSELECTED(Scans[ComputerName])) = 1, [Manual count])
+		formatString: 0
+		lineageTag: 4c18234e-e302-551e-b59b-e0bc619d30c3
+
+	/// Pass on the machine chosen; blank until one is.
+	measure 'Machine Pass' = IF(COUNTROWS(ALLSELECTED(Scans[ComputerName])) = 1, [Pass count])
+		formatString: 0
+		lineageTag: cde05f7a-aa86-5b3e-b659-54ae534468c1
+
+	/// 1 once one machine is chosen. A visual filter, never a column.
+	measure 'Machine chosen' = IF(COUNTROWS(ALLSELECTED(Scans[ComputerName])) = 1, 1)
+		isHidden
+		lineageTag: df7bad6b-125a-5aac-a81a-312e517d42dc
+
+	/// 1 once one requirement is chosen. A visual filter, never a column.
+	measure 'Finding chosen' = IF(COUNTROWS(ALLSELECTED(Records[Reference])) = 1, 1)
+		isHidden
+		lineageTag: 4a6fed9d-0532-50f6-b696-9604a9d0bd49
+
+	/// Machines whose latest scan has the requirement chosen at Fail or Error.
+	measure 'Finding machines failing' = IF(COUNTROWS(ALLSELECTED(Records[Reference])) = 1, CALCULATE(DISTINCTCOUNT(Scans[ComputerName]), KEEPFILTERS(Scans[IsLatest] = TRUE()), FILTER(Records, Records[State] IN { "Fail", "Error" })) + 0)
+		formatString: 0
+		lineageTag: e46f2c94-8634-50a5-a2e4-8922d0bd1fdd
+
+	/// Machines whose latest scan has a result for the requirement chosen.
+	measure 'Finding machines checked' = IF(COUNTROWS(ALLSELECTED(Records[Reference])) = 1, CALCULATE(DISTINCTCOUNT(Scans[ComputerName]), KEEPFILTERS(Scans[IsLatest] = TRUE()), Records) + 0)
+		formatString: 0
+		lineageTag: dacd29ad-3335-5b4b-9a26-843867019095
+
+	/// Fail on each scan, for one framework: counts from different frameworks don't add up.
+	measure 'Fail by scan' = IF(COUNTROWS(ALLSELECTED(Frameworks[FrameworkName])) = 1, [Fail count])
+		formatString: 0
+		lineageTag: 85517e76-16df-5083-9460-876e3cfe698c
+
+	/// Fail each week, for one framework.
+	measure 'Fail by week' = IF(COUNTROWS(ALLSELECTED(Frameworks[FrameworkName])) = 1, [Fleet fail])
+		formatString: 0
+		lineageTag: 6998d602-ecea-55f0-a382-72e5f944a6d0
+
+	/// Error on each scan, for one framework: counts from different frameworks don't add up.
+	measure 'Error by scan' = IF(COUNTROWS(ALLSELECTED(Frameworks[FrameworkName])) = 1, [Error count])
+		formatString: 0
+		lineageTag: 1a2c4209-7a0f-5faa-b803-abd5b2de722c
+
+	/// Error each week, for one framework.
+	measure 'Error by week' = IF(COUNTROWS(ALLSELECTED(Frameworks[FrameworkName])) = 1, [Fleet error])
+		formatString: 0
+		lineageTag: 0b06c552-9801-5a85-8150-ab4cb28cb461
+
+	/// Where the Fail by scan axis ends: at least 1, so a chart with only 0s doesn't run down to a minus number.
+	measure 'Fail axis end' = 1.06 * MAX(1, MAXX(SUMMARIZE(ALLSELECTED(Scans), Scans[TrendSeries], Scans[CollectedUtc]), [Fail count]))
+		isHidden
+		lineageTag: 96842a0b-c3f4-52d3-8193-9b54f123b461
+
+	/// Where the Error by scan axis ends: at least 1, so a chart with only 0s doesn't run down to a minus number.
+	measure 'Error axis end' = 1.06 * MAX(1, MAXX(SUMMARIZE(ALLSELECTED(Scans), Scans[TrendSeries], Scans[CollectedUtc]), [Error count]))
+		isHidden
+		lineageTag: 714d57fe-d488-5f39-bcbd-d767bcace6c4
+
+	/// Where the weekly axis ends: at least 1, so a chart with only 0s doesn't run down to a minus number.
+	measure 'Fleet axis end' = 1.06 * MAX(1, MAXX(ALLSELECTED(FleetWeek[WeekEnding]), MAX([Fleet fail], [Fleet error])))
+		isHidden
+		lineageTag: 29814b34-1f56-5279-8ba5-51f341dcbfc8
 
 	/// Where the Fail by scan axis starts: a little below 0, so points at 0 show whole.
 	measure 'Fail axis start' = -0.06 * MAX(1, MAXX(SUMMARIZE(ALLSELECTED(Scans), Scans[TrendSeries], Scans[CollectedUtc]), [Fail count]))
@@ -248,17 +337,19 @@ table Records
 		formatString: 0.0%
 		lineageTag: 6a2e1e8e-3b29-5e3e-b25c-6e07fa1283d5
 
-	/// Fail results; 0 for a family with none, and blank when the chart has nothing to show, so only the message is left.
+	/// Fail results; 0 for a family with none, blank for a family the scans shown don't have, and blank when the chart has nothing to show, so only the message is left.
 	measure 'Fail checks' =
 			VAR message = CALCULATE([OverviewByArea empty], ALLSELECTED(Records[Family]))
-			RETURN IF(message = "", CALCULATE(COUNTROWS(Records), Records[State] = "Fail") + 0)
+			VAR present = CALCULATE(COUNTROWS(Records), REMOVEFILTERS('Status'))
+			RETURN IF(message = "" && present > 0, CALCULATE(COUNTROWS(Records), Records[State] = "Fail") + 0)
 		formatString: 0
 		lineageTag: d8588e28-d9c1-56f7-b011-91026922b8f9
 
-	/// Error results; 0 for a family with none, and blank when the chart has nothing to show, so only the message is left.
+	/// Error results; 0 for a family with none, blank for a family the scans shown don't have, and blank when the chart has nothing to show, so only the message is left.
 	measure 'Error checks' =
 			VAR message = CALCULATE([OverviewByArea empty], ALLSELECTED(Records[Family]))
-			RETURN IF(message = "", CALCULATE(COUNTROWS(Records), Records[State] = "Error") + 0)
+			VAR present = CALCULATE(COUNTROWS(Records), REMOVEFILTERS('Status'))
+			RETURN IF(message = "" && present > 0, CALCULATE(COUNTROWS(Records), Records[State] = "Error") + 0)
 		formatString: 0
 		lineageTag: 4941578a-e00b-5118-8aaf-5f9671bca8a4
 
@@ -336,7 +427,7 @@ table Records
 		lineageTag: 8830f63f-19b6-52e7-9c88-978995462510
 
 	/// The requirement on the Finding detail page.
-	measure 'Finding heading' = IF(HASONEVALUE(Records[Reference]), SELECTEDVALUE(Records[Reference]) & " " & UNICHAR(183) & " " & SELECTEDVALUE(Records[Title]), "Drill through from Findings to see one requirement")
+	measure 'Finding heading' = IF(HASONEVALUE(Records[Reference]), SELECTEDVALUE(Records[Reference]) & " " & UNICHAR(183) & " " & SELECTEDVALUE(Records[Title]), "Select a requirement on Findings, then Finding detail " & UNICHAR(8250))
 		lineageTag: 630de7f5-6f9d-557a-ab2a-6f5803eb02c0
 
 	measure 'Finding family' = SELECTEDVALUE(Records[Family])
@@ -346,7 +437,7 @@ table Records
 		lineageTag: 02ca15de-e827-5e31-9b95-aab80183d837
 
 	/// The earliest scan in which it was Fail or Error.
-	measure 'First open' = CALCULATE(MIN(Records[CollectedUtc]), Records[State] IN { "Fail", "Error" }, REMOVEFILTERS(Scans[IsLatest]))
+	measure 'First open' = IF(COUNTROWS(ALLSELECTED(Records[Reference])) = 1, CALCULATE(MIN(Records[CollectedUtc]), Records[State] IN { "Fail", "Error" }, REMOVEFILTERS(Scans[IsLatest])))
 		formatString: yyyy-mm-dd
 		lineageTag: 071bcbce-629e-59ae-a35d-203a7956191a
 
@@ -380,7 +471,7 @@ table Records
 	column CollectedUtc
 		dataType: dateTime
 		isHidden
-		formatString: yyyy-mm-dd hh:nn
+		formatString: yyyy-mm-dd hh:nn:ss
 		lineageTag: b33cd66a-7111-5c7c-9323-0a758500fb7c
 		summarizeBy: none
 		sourceColumn: CollectedUtc
@@ -584,6 +675,46 @@ table Records
 
 		annotation SummarizationSetBy = User
 
+	/// Title for tables, with break places in long words, so a narrow column wraps them between parts. Title is the plain text.
+	column TitleText
+		dataType: string
+		isHidden
+		lineageTag: ca05bfb3-a45d-51da-acea-af2ded751d9a
+		summarizeBy: none
+		sourceColumn: TitleText
+
+		annotation SummarizationSetBy = User
+
+	/// Checks for tables, with break places in long words, so a narrow column wraps them between parts. Checks is the plain text.
+	column ChecksText
+		dataType: string
+		isHidden
+		lineageTag: 92552f21-0435-59eb-b25f-a5a73426be5e
+		summarizeBy: none
+		sourceColumn: ChecksText
+
+		annotation SummarizationSetBy = User
+
+	/// Findings for tables, with break places in long words, so a narrow column wraps them between parts. Findings is the plain text.
+	column FindingsText
+		dataType: string
+		isHidden
+		lineageTag: c69eee34-9318-58c2-a239-765e6a8ece32
+		summarizeBy: none
+		sourceColumn: FindingsText
+
+		annotation SummarizationSetBy = User
+
+	/// Evidence for tables, with break places in long words, so a narrow column wraps them between parts. Evidence is the plain text.
+	column EvidenceText
+		dataType: string
+		isHidden
+		lineageTag: 01398bec-f357-56ed-928d-fd12b2ebe431
+		summarizeBy: none
+		sourceColumn: EvidenceText
+
+		annotation SummarizationSetBy = User
+
 	partition Records = m
 		mode: import
 		source =
@@ -618,9 +749,12 @@ table Records
 				        // DISA STIG and CIS Controls
 				        Config = "Configuration", PAW = "Privileged Access Workstation", Rights = "User Rights", SecOpt = "Security Options", Vuln = "Vulnerability Management"
 				    ],
-				    Named = Table.AddColumn(Labelled, "FamilyLabel", each let n = if [Family] = null then null else Record.FieldOrDefault(FamilyNames, [Family], null) in if n = null then [Family] else [Family] & " - " & n, type text)
+				    Named = Table.AddColumn(Labelled, "FamilyLabel", each if [Family] = null or [Family] = "" then "No family" else let n = Record.FieldOrDefault(FamilyNames, [Family], null) in if n = null then [Family] else [Family] & " - " & n, type text),
+				    // Break places for long words, in columns of their own, so text copied from the plain ones stays clean.
+				    Shown = List.Accumulate({{"Title", "TitleText"}, {"Checks", "ChecksText"}, {"Findings", "FindingsText"}, {"Evidence", "EvidenceText"}}, Named,
+				        (t, c) => Table.AddColumn(t, c{1}, each Breakable(Record.Field(_, c{0})), type text))
 				in
-				    Named
+				    Shown
 
 	annotation PBI_ResultType = Table
 

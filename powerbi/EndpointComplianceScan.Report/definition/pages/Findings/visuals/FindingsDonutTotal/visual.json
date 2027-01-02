@@ -2,7 +2,7 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.4.0/schema.json",
   "name": "FindingsDonutTotal",
   "position": {
-    "x": 146,
+    "x": 126,
     "y": 422,
     "z": 4050,
     "width": 140,

@@ -67,7 +67,7 @@ table Scans
 
 	column CollectedUtc
 		dataType: dateTime
-		formatString: yyyy-mm-dd hh:nn
+		formatString: yyyy-mm-dd hh:nn:ss
 		lineageTag: 2760f7cc-f24a-5a77-bea3-7e5167b9268d
 		summarizeBy: none
 		sourceColumn: CollectedUtc
@@ -281,6 +281,7 @@ table Scans
 
 		annotation SummarizationSetBy = User
 
+	/// What to know before trusting the scan: Stale (older than StaleDays), Not elevated, or Platform warning (a STIG written for another Windows). None when there is nothing.
 	column Flags
 		dataType: string
 		lineageTag: 76746bb3-7db1-59a2-b8dc-48a279858d72
@@ -350,10 +351,10 @@ table Scans
 				    Age = Table.AddColumn(Series, "AgeDays", each Duration.Days(Now - [CollectedUtc]), Int64.Type),
 				    Stale = Table.AddColumn(Age, "IsStale", each [AgeDays] > StaleDays, type logical),
 				    Window = Table.AddColumn(Stale, "InTrendWindow", each [IsLatest] or [CollectedUtc] >= Now - #duration(TrendDays, 0, 0, 0), type logical),
-				    Flags = Table.AddColumn(Window, "Flags", each Text.Combine(List.RemoveNulls({
+				    Flags = Table.AddColumn(Window, "Flags", each let f = Text.Combine(List.RemoveNulls({
 				        if [IsStale] then "Stale" else null,
 				        if [IsElevated] = false then "Not elevated" else null,
-				        if [PlatformWarning] <> null and [PlatformWarning] <> "" then "Platform warning" else null}), ", "), type text),
+				        if [PlatformWarning] <> null and [PlatformWarning] <> "" then "Platform warning" else null}), ", ") in if f = "" then "None" else f, type text),
 				    Renamed = Table.RenameColumns(Flags, {{"FrameworkLevel", "Level"}, {"NotApplicable", "N/A"}}),
 				    Kept = Table.RemoveColumns(Renamed, {"Segments", "SegmentStart"}),
 				    Dated = Table.AddColumn(Kept, "ScanDate", each Date.From([CollectedUtc]), type date),
